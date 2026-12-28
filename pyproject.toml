@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reqverdict"
+version = "1.0.0rc1"
+description = "Offline business-rule verifier: approved decision tables in, reproducible verdicts out."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["openpyxl==3.1.5", "pytest==9.2.0"]
+classifiers = [
+  "Private :: Do Not Upload",
+  "Programming Language :: Python :: 3 :: Only",
+]
+
+[project.optional-dependencies]
+dev = ["jsonschema==4.26.0", "build==1.6.1"]
+
+[project.scripts]
+reqverdict = "reqverdict.interfaces.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+reqverdict = ["schemas/*.json", "skills/assets/**/*", "skills/assets/.claude/**/*", "skills/assets/.agents/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --import-mode=importlib"
+pythonpath = ["src", "tests"]
+markers = [
+  "docker: needs a Docker engine and the reqverdict-runner image",
+  "perf: performance qualification (slow)",
+]

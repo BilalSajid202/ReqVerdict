@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "BR-004",
+  "revision": 1,
+  "priority": "critical",
+  "text": "Orders above USD 100.00 receive a 10 percent discount.",
+  "criteria": [
+    {
+      "id": "AC-01",
+      "kind": "table",
+      "input": {
+        "name": "amount_cents",
+        "type": "integer",
+        "min": 0,
+        "max": 1000000
+      },
+      "unit": "USD_cent",
+      "rows": [
+        {
+          "id": "R-01",
+          "min": 0,
+          "max": 10000,
+          "expected": {
+            "constant": 0
+          }
+        },
+        {
+          "id": "R-02",
+          "min": 10001,
+          "max": 1000000,
+          "expected": {
+            "percent": 10,
+            "round": "floor"
+          }
+        }
+      ]
+    }
+  ]
+}

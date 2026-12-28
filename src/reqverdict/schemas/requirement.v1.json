@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "reqverdict:requirement:1",
+  "title": "ReqVerdict requirement import document",
+  "anyOf": [
+    {"$ref": "#/$defs/requirement"},
+    {"type": "array", "minItems": 1, "maxItems": 25000, "items": {"$ref": "#/$defs/requirement"}},
+    {
+      "type": "object",
+      "required": ["schema_version", "requirements"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {"const": 1},
+        "requirements": {"type": "array", "maxItems": 25000, "items": {"$ref": "#/$defs/requirement"}}
+      }
+    }
+  ],
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"},
+    "name": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"},
+    "safe_integer": {"type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991},
+    "decimal": {"type": "string", "pattern": "^-?[0-9]{1,18}(\\.[0-9]{1,12})?$"},
+    "scalar": {"anyOf": [
+      {"$ref": "#/$defs/safe_integer"}, {"type": "boolean"}, {"type": "string", "maxLength": 1000}
+    ]},
+    "requirement": {
+      "type": "object",
+      "required": ["schema_version", "id", "revision", "priority", "text", "criteria"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "revision": {"type": "integer", "minimum": 1, "maximum": 1000000},
+        "priority": {"enum": ["critical", "high", "medium", "low"]},
+        "title": {"type": "string", "maxLength": 500},
+        "text": {"type": "string", "minLength": 1, "maxLength": 20000},
+        "criteria": {"type": "array", "minItems": 1, "maxItems": 1000, "items": {"$ref": "#/$defs/criterion"}}
+      }
+    },
+    "criterion": {
+      "type": "object",
+      "required": ["id", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "kind": {"enum": ["table", "manual", "unresolved"]},
+        "text": {"type": "string", "maxLength": 20000},
+        "input": {"$ref": "#/$defs/input"},
+        "inputs": {"type": "array", "minItems": 1, "maxItems": 12, "items": {"$ref": "#/$defs/input"}},
+        "unit": {"type": "string", "minLength": 1, "maxLength": 64},
+        "output": {
+          "type": "object",
+          "required": ["type", "values"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {"const": "enum"},
+            "values": {"type": "array", "minItems": 1, "maxItems": 10000, "uniqueItems": true, "items": {"type": "string", "maxLength": 1000}}
+          }
+        },
+        "tolerance": {"$ref": "#/$defs/decimal"},
+        "rows": {"type": "array", "maxItems": 25000, "items": {"$ref": "#/$defs/row"}},
+        "examples": {"type": "array", "maxItems": 10000, "items": {"$ref": "#/$defs/example"}}
+      }
+    },
+    "input": {
+      "type": "object",
+      "required": ["name", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "type": {"enum": ["integer", "enum", "boolean"]},
+        "min": {"$ref": "#/$defs/safe_integer"},
+        "max": {"$ref": "#/$defs/safe_integer"},
+        "values": {"type": "array", "minItems": 1, "maxItems": 10000, "uniqueItems": true, "items": {"type": "string", "maxLength": 1000}}
+      }
+    },
+    "condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "min": {"$ref": "#/$defs/safe_integer"},
+        "max": {"$ref": "#/$defs/safe_integer"},
+        "in": {"type": "array", "minItems": 1, "maxItems": 10000, "uniqueItems": true, "items": {"$ref": "#/$defs/scalar"}}
+      }
+    },
+    "row": {
+      "type": "object",
+      "required": ["id", "expected"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "min": {"$ref": "#/$defs/safe_integer"},
+        "max": {"$ref": "#/$defs/safe_integer"},
+        "when": {"type": "object", "additionalProperties": {"$ref": "#/$defs/condition"}},
+        "expected": {"$ref": "#/$defs/expected"}
+      }
+    },
+    "expected": {
+      "oneOf": [
+        {"type": "object", "required": ["constant"], "additionalProperties": false, "properties": {"constant": {"$ref": "#/$defs/scalar"}}},
+        {"type": "object", "required": ["decimal"], "additionalProperties": false, "properties": {"decimal": {"$ref": "#/$defs/decimal"}}},
+        {"type": "object", "required": ["enum"], "additionalProperties": false, "properties": {"enum": {"type": "string", "maxLength": 1000}}},
+        {"type": "object", "required": ["raises"], "additionalProperties": false, "properties": {"raises": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$", "maxLength": 200}}},
+        {
+          "type": "object", "required": ["percent", "round"], "additionalProperties": false,
+          "properties": {
+            "percent": {"type": "integer", "minimum": -100000, "maximum": 100000},
+            "round": {"enum": ["floor", "ceil", "half_up", "half_even", "truncate"]},
+            "of": {"$ref": "#/$defs/name"}
+          }
+        }
+      ]
+    },
+    "example": {
+      "type": "object",
+      "required": ["id", "input", "expected"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"$ref": "#/$defs/id"},
+        "input": {"type": "object", "minProperties": 1, "maxProperties": 12, "additionalProperties": {"$ref": "#/$defs/scalar"}},
+        "expected": {"$ref": "#/$defs/expected"},
+        "out_of_domain": {"type": "boolean"}
+      }
+    }
+  }
+}
