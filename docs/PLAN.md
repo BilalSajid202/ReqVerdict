@@ -39,10 +39,10 @@ src/reqverdict/
   schemas/      versioned JSON schemas
   rules/        model, gap and overlap analysis, wording checks, case generation
   importers/    XLSX, CSV, Markdown and JSON staging
-  codemap/      AST index, bindings, generated pytest files
+  codemap/      AST index, bindings, test integrity, generated pytest files
   project/      drafts, protected store, policy, approvals, baselines
-  runner/       local and container execution, child harness
-  evidence/     identity, evaluation, test integrity, manual evidence, retention
+  runner/       snapshot identity, local and container execution, child harness
+  evidence/     evaluation, reason codes, manual evidence, decisions, retention
   reports/      XLSX, CSV, JSON, Markdown and HTML exports
   interfaces/   command line and JSON-RPC server
   ai/           optional provider adapters

@@ -49,6 +49,13 @@ def compare(old: dict[str, bytes], new: dict[str, bytes]) -> list[dict]:
             _python(path, a, b, add)
             if len(out) == count:
                 add("TEST_CHANGED", "The file changed without a recognized weakening.", material=not is_test_file(path))
+    for path in sorted(set(new) - set(old)):
+        # A new test or data file is harmless. New shared configuration can change how every approved test runs.
+        name = path.rsplit("/", 1)[-1]
+        if name == "conftest.py" or (name in CONFIG_FILES and pytest_settings(path, new[path]) != {}):
+            record = {"code": "DISCOVERY_NARROWED", "path": path, "old_line": None, "new_line": 1, "material": True, "test": None,
+                      "message": "This new file can change how the approved tests are collected or run."}
+            out.append(record | {"id": "T-" + digest([record, digest_bytes(new[path])])[:12]})
     return out
 
 

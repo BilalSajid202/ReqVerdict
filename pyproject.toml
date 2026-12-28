@@ -15,7 +15,7 @@ classifiers = [
 ]
 
 [project.optional-dependencies]
-dev = ["jsonschema==4.26.0", "build==1.6.1"]
+dev = ["jsonschema==4.26.0", "build==1.6.1", "pytest-xdist==3.9.0"]
 
 [project.scripts]
 reqverdict = "reqverdict.interfaces.cli:main"

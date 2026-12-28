@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "reqverdict:admin:1",
+  "title": "ReqVerdict administrator settings",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "offline_lock": {"type": "boolean", "description": "Refuse every external provider request on this machine."},
+    "managed_runner": {"type": "boolean", "description": "Isolated runs on this machine count as reviewed-runner evidence."}
+  }
+}
