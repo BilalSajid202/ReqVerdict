@@ -118,7 +118,7 @@ _STOP = {"the", "a", "an", "of", "to", "and", "or", "is", "are", "for", "in", "o
 
 def _words(text: str) -> set[str]:
     parts = re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+", text.replace("_", " "))
-    return {p.lower().rstrip("s") for p in parts if len(p) > 2} - _STOP
+    return {re.sub(r"(?<!s)s$", "", p.lower()) for p in parts if len(p) > 2} - _STOP
 
 
 def suggest(requirements: list[dict], index: dict, limit: int = 5) -> list[dict]:

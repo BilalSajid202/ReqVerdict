@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "reqverdict:summary:1",
+  "title": "ReqVerdict restricted summary",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "operation", "scope", "verdict", "applicable", "verified", "failed", "unresolved", "codes"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "operation": {"enum": ["verify", "release-check"]},
+    "scope": {"enum": ["baseline", "selection", "release"]},
+    "verdict": {"enum": ["PASSED", "FAILED", "INCOMPLETE", "INVALID", "ERROR", "CANCELLED"]},
+    "applicable": {"type": "integer", "minimum": 0},
+    "verified": {"type": "integer", "minimum": 0},
+    "failed": {"type": "integer", "minimum": 0},
+    "unresolved": {"type": "integer", "minimum": 0},
+    "codes": {
+      "type": "array", "maxItems": 64, "uniqueItems": true,
+      "items": {"enum": ["RULE_MISMATCH", "TEST_FAILED", "MANUAL_FAILED", "NO_BASELINE", "NOT_APPROVED", "RULES_CHANGED", "DELETION_PENDING", "EXCLUSION_PENDING",
+        "BINDING_CHANGED", "POLICY_CHANGED", "UNSTABLE", "TEST_WEAKENED", "OLD_SUITE_DIFFERS", "UNMAPPED", "CONTENT_CHANGED", "INTERPRETER_CHANGED",
+        "DEPENDENCIES_CHANGED", "RUNNER_CHANGED", "PROFILE_CHANGED", "BASELINE_CHANGED", "EXPIRED", "UNTESTED", "INTERRUPTED", "IN_PROGRESS", "MANUAL_MISSING",
+        "SKIPPED", "EXPECTED_FAILURE", "UNEXPECTED_PASS", "NOT_COLLECTED", "FIXTURE_ERROR", "IMPORT_FAILED", "INTERFACE_MISMATCH", "WRONG_MODULE", "TIMEOUT",
+        "TERMINATED", "EMPTY_SCOPE", "PARTIAL_SCOPE", "TRUST_LEVEL", "ISOLATION_REQUIRED", "INVALID_INPUT", "INTERNAL_ERROR", "CANCELLED"]}
+    }
+  }
+}
