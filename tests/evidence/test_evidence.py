@@ -140,10 +140,15 @@ def test_interrupted_newer_run_supersedes_a_pass(tmp_path, monkeypatch):
 
     def boom(*a, **k):
         raise Crash
-    monkeypatch.setattr(execute.Store, "finish_run", boom)  # As if the process died between start and completion.
-    with pytest.raises(Crash):
+    for target, name in ((execute.Store, "finish_run"), (execute, "_snapshot")):  # As if the process died before completion, or while copying.
+        with monkeypatch.context() as patch:
+            patch.setattr(target, name, boom)
+            patch.setattr(execute, "_remove", lambda folder: None)
+            with pytest.raises(Crash):
+                go(project)
+        assert codes(look(project)) == ["INTERRUPTED"] and list((project.folder / "runs").iterdir())
         go(project)
-    assert codes(look(project)) == ["INTERRUPTED"]
+        assert look(project)["verdict"] == "PASSED" and not list((project.folder / "runs").iterdir())  # The leftover copy is gone.
 
 
 def test_partial_run_cannot_release(tmp_path):

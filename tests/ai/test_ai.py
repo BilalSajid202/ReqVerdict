@@ -272,6 +272,11 @@ def test_explanations_leave_out_observed_values_and_code_by_default(project):
     assert b"def calculate_discount" in more.request.body and "source code of the bound functions" in more.categories
 
 
+def test_field_names_survive_the_wire_schema():
+    shape = {"type": "object", "properties": {"minimum": {"type": "string", "maxLength": 5}}, "required": ["minimum"]}
+    assert providers.wire_schema(shape) == {"type": "object", "properties": {"minimum": {"type": "string"}}, "required": ["minimum"]}
+
+
 def test_connection_test_generates_nothing(project, provider):
     prepared = assist.prepare_test("work")
     assert assist.send(prepared, prepared.token, KEY)["outcome"] == "ok"

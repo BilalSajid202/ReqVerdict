@@ -137,7 +137,7 @@ def main() -> int:
             execute.run(project, "local")
             with project.store() as store:
                 evaluation = evaluate(project, store)
-            assert evaluation["verdict"] == "PASSED", evaluation["verdict"]
+            assert evaluation["verdict"] == "PASSED", (evaluation["codes"], [r.get("files") for r in evaluation["requirements"][0]["reasons"]])
             states.add(fingerprint(evaluation))
         if "repeat" in wanted:
             defects = {"threshold": ("= 10000", "= 15000"), "off by one": ("= 10000", "= 9999"), "operator": ("amount_cents > ", "amount_cents >= "), "rate": ("* 10 ", "* 11 "), "rounding": ("* 10 // 100", "* 10 / 100"),
@@ -187,9 +187,11 @@ def main() -> int:
                 worker.join(60)
                 assert not worker.is_alive() and begun.is_set()
                 return time.perf_counter() - start
-            results["cancel"] = measure("cancel", o.trials, o.warmups, do_cancel) | {"fixture": "a function that sleeps; time until every owned process ended"}
+            results["cancel"] = measure("cancel", o.trials, o.warmups, do_cancel) | {"fixture": "a running function in the same large project, until every owned process ended and the copy was deleted"}
 
-    report = {"schema_version": 1, "os": platform.platform(), "machine": platform.machine(), "cores": os.cpu_count(), "python": platform.python_version(), "results": results}
+    if o.only and o.out and pathlib.Path(o.out).exists():  # A partial run updates its own rows.
+        results = json.loads(pathlib.Path(o.out).read_text("utf-8"))["results"] | results
+    report = {"schema_version": 1, "fixture_version": 1, "storage": "local SSD", "os": platform.platform(), "machine": platform.machine(), "cores": os.cpu_count(), "python": platform.python_version(), "results": results}
     if o.out:
         pathlib.Path(o.out).write_text(json.dumps(report, indent=2) + "\n", "utf-8", newline="\n")
     return 0 if all(r["passed"] for r in results.values()) else 1

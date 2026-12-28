@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "fixture_version": 1,
+  "storage": "local SSD",
+  "os": "Windows-11-10.0.26300-SP0",
+  "machine": "AMD64",
+  "cores": 8,
+  "python": "3.12.10",
+  "results": {
+    "import": {
+      "trials": 30,
+      "warmups": 5,
+      "median_seconds": 2.321,
+      "p95_seconds": 2.884,
+      "max_seconds": 3.364,
+      "limit_seconds": 10.0,
+      "passed": true,
+      "fixture": "1,000 requirements, 5,000 rule rows, one XLSX sheet"
+    },
+    "index": {
+      "trials": 30,
+      "warmups": 5,
+      "median_seconds": 9.053,
+      "p95_seconds": 10.275,
+      "max_seconds": 10.805,
+      "limit_seconds": 15.0,
+      "passed": true,
+      "fixture": "1,000 Python files, 11567270 bytes"
+    },
+    "repeat": {
+      "runs": 10,
+      "distinct_results": 1,
+      "seeded_defects": 8,
+      "false_passes": 0,
+      "passed": true
+    },
+    "stale": {
+      "trials": 30,
+      "warmups": 5,
+      "median_seconds": 0.658,
+      "p95_seconds": 1.239,
+      "max_seconds": 1.419,
+      "limit_seconds": 2.0,
+      "passed": true,
+      "fixture": "1,000 Python files with 10 MiB, one saved change until the new evaluation, in the running core"
+    },
+    "cancel": {
+      "trials": 30,
+      "warmups": 5,
+      "median_seconds": 0.347,
+      "p95_seconds": 0.45,
+      "max_seconds": 0.465,
+      "limit_seconds": 10.0,
+      "passed": true,
+      "fixture": "a running function in the same large project, until every owned process ended and the copy was deleted"
+    }
+  }
+}

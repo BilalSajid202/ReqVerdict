@@ -19,6 +19,8 @@ If isolation is not available, an isolated run is refused. `reqverdict diagnosti
 - Rules use integers, yes or no values and named choices. Money is counted in the smallest unit, for example cents. Decimal inputs are not supported.
 - A run with the `local` profile is not contained. Project code runs with your access rights.
 - The local store protects against mistakes and against project code in a container. It does not protect against a person or a program with your own account. For that, use an administrator-managed runner and the `reviewed-runner` trust level.
+- Project code that is written to deceive can read the job file of its own run and report a false result for a mapped pytest test. It cannot do this for generated cases, because the expected outcome is never given to it. Review the code that you run.
+- Changes inside installed packages are noticed by file size and time, and by the installation record. File contents are not hashed.
 - Names and roles in an approval are what the reviewer typed. They are not authenticated.
 - Any change in the project makes all evidence stale, also when the change is unrelated.
 - "Verified" covers the declared cases. It is not a proof.

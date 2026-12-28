@@ -31,6 +31,7 @@ export class Controller implements vscode.Disposable {
   private timer?: NodeJS.Timeout;
   private refreshing?: Promise<void>;
   private again = false;
+  private edits = 0;
   private readonly disposables: vscode.Disposable[] = [this.changed];
 
   constructor(private readonly context: vscode.ExtensionContext) {
@@ -135,11 +136,12 @@ export class Controller implements vscode.Disposable {
       do {
         this.again = false;
         const root = this.root;
+        const edits = this.edits;
         try {
           const state = await this.core.call<State>('project.state');
           if (root !== this.root || !root) { return; }
           this.state = state;
-          this.historical = false;
+          this.historical = edits !== this.edits; // A file changed while the core was comparing. Another refresh follows.
           await this.context.workspaceState.update(this.key(root), state);
           this.set('ready');
         } catch (error) {
@@ -164,6 +166,7 @@ export class Controller implements vscode.Disposable {
     const rel = path.relative(this.root.uri.fsPath, uri.fsPath).replaceAll('\\', '/');
     const outputs = this.state?.evaluation.policy.output_paths ?? ['reports'];
     if (IGNORED.test(rel) || outputs.some(o => rel === o || rel.startsWith(`${o}/`))) { return; }
+    this.edits++;
     this.historical = true; // The recorded evidence is in doubt until the core has compared the content again.
     this.changed.fire();
     if (this.running) { void this.cancel(); }

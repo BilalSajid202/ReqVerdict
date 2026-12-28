@@ -44,7 +44,8 @@ class Reply:
 def wire_schema(schema: dict) -> dict:
     """Limits that providers do not all enforce are checked locally and are not sent."""
     if isinstance(schema, dict):
-        return {k: wire_schema(v) for k, v in schema.items() if k not in _LOCAL_ONLY}
+        # The keys below "properties" are field names, and a field may be called "minimum".
+        return {k: {n: wire_schema(f) for n, f in v.items()} if k == "properties" else wire_schema(v) for k, v in schema.items() if k not in _LOCAL_ONLY}
     return [wire_schema(v) for v in schema] if isinstance(schema, list) else schema
 
 

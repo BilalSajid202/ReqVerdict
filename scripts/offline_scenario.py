@@ -7,6 +7,8 @@ Needs a POSIX terminal. Every socket use of the installed programs is recorded b
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import pathlib
 import platform
@@ -56,7 +58,6 @@ def main() -> int:
 
     for line in (bundle / "SHA256SUMS").read_text().splitlines():
         digest, name = line.split("  ", 1)
-        import hashlib
         assert hashlib.sha256((bundle / name).read_bytes()).hexdigest() == digest, name
     sh(sys.executable, "-m", "venv", str(work / "venv"))
     sh(f"{work}/venv/bin/python", "-m", "pip", "install", "-q", "--no-index", "--find-links", str(bundle / "wheels"), "--require-hashes", "-r", str(bundle / "requirements.lock"))
@@ -82,7 +83,7 @@ def main() -> int:
     source.write_text(source.read_text().replace("15000", "10000"))
     sh("reqverdict", "verify", expect=3)
     sh("reqverdict", "run", "--profile", "local")
-    assert '"verdict":"PASSED"' in sh("reqverdict", "verify", "--summary-only", "--format", "json")
+    assert json.loads(sh("reqverdict", "verify", "--summary-only", "--format", "json"))["verdict"] == "PASSED"
     sh("reqverdict", "release-check")
     for kind in ("xlsx", "csv", "json", "markdown", "html"):
         sh("reqverdict", "report", "--format", kind, "--out", f"./reports/rtm-{kind}.{ {'markdown': 'md'}.get(kind, kind)}")

@@ -225,6 +225,10 @@ class Store:
                        "(:id, :baseline, :profile, :trust, :isolated, :identity, :identity_digest, :scope, :full, 'running', :started_utc)",
                        run | {"identity": canonical(run["identity"]), "scope": canonical(run["scope"])})
 
+    def identify_run(self, run_id: str, identity: dict, identity_digest: str) -> None:
+        with self.transaction() as db:
+            db.execute("UPDATE runs SET identity = ?, identity_digest = ? WHERE id = ? AND status = 'running'", (canonical(identity), identity_digest, run_id))
+
     def finish_run(self, run_id: str, status: str, reason: str | None, counts: dict, observations: list[dict]) -> None:
         """Observations and the completion marker commit together or not at all."""
         rows = [{"run": run_id, "code": None, "observed": None, "duration_ms": None} | o for o in observations]

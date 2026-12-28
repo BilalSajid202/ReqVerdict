@@ -127,7 +127,7 @@ def test_interpreter_in_a_virtual_environment_keeps_its_packages(tmp_path):
     """The Windows launcher bypass must not lose the environment that the profile names."""
     project = make_project(tmp_path / "p")
     (project.root / "services/discount.py").write_text(
-        "import openpyxl, sys\n# @requirement BR-004\ndef calculate_discount(amount_cents):\n"
+        "import pytest, sys\n# @requirement BR-004\ndef calculate_discount(amount_cents):\n"
         f"    assert sys.prefix.lower() == {sys.prefix!r}.lower()\n    return amount_cents * 10 // 100 if amount_cents > 10000 else 0\n")
     approve(project)
     profiles.review(project, Answers("Quinn", "yes").ui, "local", None, sys.executable, None)

@@ -12,6 +12,7 @@ import subprocess
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable
 
 from ..codemap import integrity
@@ -67,16 +68,20 @@ def run(project: Project, profile_name: str, *, wanted: list[str] | None = None,
             profiles.image_id(project, profile["image"])
         run_id = f"RUN-{uuid.uuid4().hex[:16]}"
         folder = project.folder / "runs" / run_id
+        for old in folder.parent.glob("RUN-*"):  # Copies left by a crash. The lock proves that no run is using them.
+            _remove(old)
+        trust = "reviewed-runner" if isolated and admin.managed_runner() else "local"
+        # Recorded before the copy starts, so a crash or a cancel at any point replaces earlier evidence (EV-03).
+        store.begin_run({"id": run_id, "baseline": baseline["baseline_id"], "profile": profile_name, "trust": trust, "isolated": int(isolated),
+                         "identity": {}, "identity_digest": "", "scope": {"criteria": keys}, "full": int(full), "started_utc": iso()})
         try:
-            folder.mkdir(parents=True)
-            report({"phase": "snapshot", "run": run_id, "done": 0, "total": 0})
-            files = _snapshot(project.root, folder / "candidate", policy)
-            who = _identity(profile, baseline, files, folder, project.root)
-            who["git"] = identity.git_revision(project.root)
-            trust = "reviewed-runner" if isolated and admin.managed_runner() else "local"
-            store.begin_run({"id": run_id, "baseline": baseline["baseline_id"], "profile": profile_name, "trust": trust, "isolated": int(isolated),
-                             "identity": who, "identity_digest": identity.compared(who), "scope": {"criteria": keys}, "full": int(full), "started_utc": iso()})
             try:
+                folder.mkdir(parents=True)
+                report({"phase": "snapshot", "run": run_id, "done": 0, "total": 0})
+                files = _snapshot(project.root, folder / "candidate", policy, cancel)
+                who = _identity(profile, baseline, files, folder, project.root)
+                who["git"] = identity.git_revision(project.root)
+                store.identify_run(run_id, who, identity.compared(who))
                 session = _Session(project, store, baseline, profile, folder, files, cancel, report, run_id, who["facts"].get("base", ""))
                 observations = session.execute(bindings, tests)
                 counts = _counts(observations)
@@ -101,20 +106,23 @@ def _counts(observations: list[dict]) -> dict:
     return out
 
 
-def _snapshot(root: pathlib.Path, target: pathlib.Path, policy: dict) -> dict[str, str]:
+def _snapshot(root: pathlib.Path, target: pathlib.Path, policy: dict, cancel: threading.Event) -> dict[str, str]:
     """Copy in-scope files and hash the copied bytes, so the identity always describes exactly what runs."""
-    files = {}
-    target.mkdir(parents=True)
-    for rel in walk(root, policies.excludes(policy)):
+    names = walk(root, policies.excludes(policy))
+    for folder in {(target / rel).parent for rel in names} | {target}:
+        folder.mkdir(parents=True, exist_ok=True)
+
+    def copy(rel: str) -> str:
+        if cancel.is_set():
+            raise Cancelled()
         try:
             data = (root / rel).read_bytes()
         except OSError as exc:
             raise Internal("UNREADABLE_INPUT", f"{rel} cannot be read: {exc.strerror}.", "Close programs that lock it, then run again.") from None
-        path = target / rel
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(data)
-        files[rel] = digest_bytes(data)
-    return files
+        (target / rel).write_bytes(data)
+        return digest_bytes(data)
+    with ThreadPoolExecutor(8) as pool:  # Virus scanners make each new file slow, so waiting in parallel helps.
+        return dict(zip(names, pool.map(copy, names)))
 
 
 def _identity(profile: dict, baseline: dict, files: dict[str, str], folder: pathlib.Path, root: pathlib.Path) -> dict:
@@ -246,7 +254,7 @@ class _Session:
     def _launch(self, label: str, root: pathlib.Path, job: dict) -> process.Result:
         if self.cancel.is_set():
             raise Cancelled()
-        before = _tree(root)
+        before = {str(root / rel): name for rel, name in self.files.items()} if root.name == "candidate" else _tree(root)
         work, out = self.folder / f"job-{label}", self.folder / f"out-{label}"
         work.mkdir()
         out.mkdir()
@@ -334,9 +342,6 @@ def _unfinished(result: process.Result, binding: str, item: str) -> dict:
 
 
 def _tree(root: pathlib.Path) -> dict[str, str]:
-    out = {}
-    for folder, _, names in os.walk(root):
-        for name in names:
-            path = pathlib.Path(folder) / name
-            out[str(path)] = hash_file(path)
-    return out
+    paths = [pathlib.Path(folder) / name for folder, _, names in os.walk(root) for name in names]
+    with ThreadPoolExecutor(8) as pool:
+        return dict(zip(map(str, paths), pool.map(hash_file, paths)))
