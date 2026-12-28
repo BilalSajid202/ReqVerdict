@@ -480,6 +480,11 @@ def cmd_diagnostics(ctx: Context):
     return EXIT_OK, bundle
 
 
+def cmd_rpc(ctx: Context):
+    from . import rpc  # Only the editor needs it.
+    return rpc.serve(), {}
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = _Parser(prog="reqverdict", description="Verify code against approved business rules, offline.")
     parser.add_argument("--version", action="version", version=f"reqverdict {__version__}")
@@ -568,6 +573,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("file", nargs="?")
     p.add_argument("--preview", action="store_true", help="list what purge would remove")
     add("diagnostics", cmd_diagnostics, "Show a diagnostic bundle without project content.")
+    add("rpc", cmd_rpc, "Serve JSON-RPC 2.0 on standard input and output for an editor.")
     return parser
 
 

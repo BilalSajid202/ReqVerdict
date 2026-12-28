@@ -1,0 +1,6 @@
+**
+!out/**/*.js
+!media/**
+!README.md
+!package.json
+!THIRD_PARTY_NOTICES.md

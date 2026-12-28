@@ -1,0 +1,320 @@
+{
+  "name": "reqverdict",
+  "displayName": "ReqVerdict",
+  "description": "Verify code against approved business rules, offline.",
+  "version": "1.0.0",
+  "private": true,
+  "publisher": "reqverdict-unpublished",
+  "license": "SEE LICENSE IN README.md",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BilalSajid202/ReqVerdict.git"
+  },
+  "engines": {
+    "vscode": "^1.150.0"
+  },
+  "categories": [
+    "Testing",
+    "Linters"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "workspaceContains:.reqverdict/project.json"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "npm run build && node test/run.js",
+    "package": "npm run build && vsce package --no-dependencies --skip-license"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.0",
+    "@types/vscode": "1.150.0",
+    "@vscode/vsce": "4.1.1",
+    "typescript": "5.9.3"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In Restricted Mode ReqVerdict shows instructions and the last stored summary. It starts no process.",
+      "restrictedConfigurations": [
+        "reqverdict.corePath"
+      ]
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "ReqVerdict needs local files."
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "reqverdict.selectProject",
+        "title": "Select Active Project",
+        "category": "ReqVerdict",
+        "icon": "$(folder-opened)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.init",
+        "title": "Create Project (Terminal)",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.refresh",
+        "title": "Refresh and Verify Evidence",
+        "category": "ReqVerdict",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.restartCore",
+        "title": "Restart Core",
+        "category": "ReqVerdict",
+        "icon": "$(debug-restart)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.import",
+        "title": "Import Requirements Document",
+        "category": "ReqVerdict",
+        "icon": "$(cloud-upload)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.reviewRules",
+        "title": "Review Rules",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.approveRules",
+        "title": "Approve Rules (Terminal)",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.map",
+        "title": "Map Criterion to Code",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.previewCases",
+        "title": "Preview Cases",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.approveBaseline",
+        "title": "Approve Plan and Baseline (Terminal)",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.reviewProfile",
+        "title": "Review Execution Profile (Terminal)",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.runSelected",
+        "title": "Run Selected",
+        "category": "ReqVerdict",
+        "icon": "$(play)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.runAll",
+        "title": "Run All",
+        "category": "ReqVerdict",
+        "icon": "$(run-all)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.cancelRun",
+        "title": "Cancel Run",
+        "category": "ReqVerdict",
+        "icon": "$(debug-stop)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.toggleRerun",
+        "title": "Toggle Automatic Rerun in This Workspace",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.integrity",
+        "title": "Inspect Test Integrity",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.verify",
+        "title": "Verify Evidence",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.releaseCheck",
+        "title": "Release Check",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.export",
+        "title": "Export Traceability Matrix",
+        "category": "ReqVerdict",
+        "icon": "$(export)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.openSource",
+        "title": "Open Source",
+        "category": "ReqVerdict",
+        "icon": "$(go-to-file)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.openCode",
+        "title": "Open Code",
+        "category": "ReqVerdict",
+        "icon": "$(code)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.openHelp",
+        "title": "Open Instructions",
+        "category": "ReqVerdict"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "reqverdict",
+          "title": "ReqVerdict",
+          "icon": "media/reqverdict.svg"
+        }
+      ]
+    },
+    "views": {
+      "reqverdict": [
+        {
+          "id": "reqverdict.requirements",
+          "name": "Requirements"
+        },
+        {
+          "id": "reqverdict.conflicts",
+          "name": "Rule Conflicts"
+        },
+        {
+          "id": "reqverdict.evidence",
+          "name": "Test Evidence"
+        },
+        {
+          "id": "reqverdict.readiness",
+          "name": "Release Readiness"
+        },
+        {
+          "id": "reqverdict.reports",
+          "name": "Reports"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "reqverdict.requirements",
+        "when": "!isWorkspaceTrusted",
+        "contents": "This folder is in Restricted Mode. ReqVerdict starts no process here.\n[Manage Workspace Trust](command:workbench.trust.manage)\n[Open Instructions](command:reqverdict.openHelp)"
+      },
+      {
+        "view": "reqverdict.requirements",
+        "when": "isWorkspaceTrusted && reqverdict.status == 'noProject'",
+        "contents": "No ReqVerdict project was found in the open folders.\n[Create Project](command:reqverdict.init)\n[Open Instructions](command:reqverdict.openHelp)"
+      },
+      {
+        "view": "reqverdict.requirements",
+        "when": "isWorkspaceTrusted && reqverdict.status == 'choose'",
+        "contents": "Several open folders contain a project.\n[Select Active Project](command:reqverdict.selectProject)"
+      },
+      {
+        "view": "reqverdict.requirements",
+        "when": "isWorkspaceTrusted && reqverdict.status == 'stopped'",
+        "contents": "The ReqVerdict core is not running. Install it with 'pip install reqverdict' from your release files, or set its path. Nothing is downloaded automatically.\n[Restart Core](command:reqverdict.restartCore)\n[Set Core Path](command:workbench.action.openSettings?%5B%22reqverdict.corePath%22%5D)\n[Open Instructions](command:reqverdict.openHelp)"
+      },
+      {
+        "view": "reqverdict.requirements",
+        "when": "isWorkspaceTrusted && reqverdict.status == 'ready'",
+        "contents": "The project has no requirements yet.\n[Import Requirements Document](command:reqverdict.import)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "reqverdict.refresh",
+          "when": "view == reqverdict.requirements",
+          "group": "navigation@1"
+        },
+        {
+          "command": "reqverdict.runAll",
+          "when": "view == reqverdict.evidence && !reqverdict.running",
+          "group": "navigation@1"
+        },
+        {
+          "command": "reqverdict.cancelRun",
+          "when": "view == reqverdict.evidence && reqverdict.running",
+          "group": "navigation@1"
+        },
+        {
+          "command": "reqverdict.import",
+          "when": "view == reqverdict.requirements",
+          "group": "2"
+        },
+        {
+          "command": "reqverdict.selectProject",
+          "when": "view == reqverdict.requirements",
+          "group": "2"
+        },
+        {
+          "command": "reqverdict.export",
+          "when": "view == reqverdict.reports",
+          "group": "navigation@1"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "reqverdict.runSelected",
+          "when": "viewItem =~ /run/",
+          "group": "inline@1"
+        },
+        {
+          "command": "reqverdict.openSource",
+          "when": "viewItem =~ /source/",
+          "group": "1"
+        },
+        {
+          "command": "reqverdict.openCode",
+          "when": "viewItem =~ /code/",
+          "group": "1"
+        },
+        {
+          "command": "reqverdict.map",
+          "when": "viewItem =~ /map/",
+          "group": "2"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "ReqVerdict",
+      "properties": {
+        "reqverdict.corePath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Absolute path of the `reqverdict` program. When this is empty, the program is looked up on `PATH`. A workspace cannot set this value."
+        }
+      }
+    }
+  }
+}
