@@ -1,3 +1,4 @@
+import contextlib
 import datetime as dt
 import json
 import pathlib
@@ -96,7 +97,7 @@ def test_every_kind_of_change_makes_evidence_stale(tmp_path, monkeypatch):
     assert codes(look(project, now=utc_now() - dt.timedelta(hours=1))) == ["EXPIRED"]
     from reqverdict.runner import environment, identity
     with monkeypatch.context() as patch:
-        patch.setattr(environment, "installed", lambda sites: ["changed"])
+        patch.setattr(environment, "installed", lambda *a: ["changed"])
         assert codes(look(project)) == ["DEPENDENCIES_CHANGED"]
     with monkeypatch.context() as patch:
         patch.setattr(identity, "runner_identity", lambda: "other")
@@ -158,6 +159,41 @@ def test_partial_run_cannot_release(tmp_path):
     assert look(project, release=True)["verdict"] == "PASSED"
     raises("UNKNOWN_CRITERION", go, project, wanted=["BR-9"])
     assert look(project, select=["BR-005"])["applicable"] == 1
+
+
+def test_an_edited_package_is_noticed(tmp_path):
+    from reqverdict.runner import environment
+    site = tmp_path / "site-packages"
+    (site / "lib" / "sub").mkdir(parents=True)
+    module = site / "lib" / "sub" / "a.py"
+    module.write_text("x = 1\n")
+    before = environment.installed([str(site)], lambda path: False)
+    (site / "lib" / "__pycache__").mkdir()
+    (site / "lib" / "__pycache__" / "a.pyc").write_text("cache")
+    assert environment.installed([str(site)], lambda path: False) == before
+    module.write_text("x = 10\n")
+    assert environment.installed([str(site)], lambda path: False) != before
+    assert environment.installed([str(site)], lambda path: True) == []
+
+
+def test_a_long_history_stays_fast(tmp_path):
+    """An evaluation reads the runs that matter, not every stored observation."""
+    import sqlite3
+    import time
+    project = ready(tmp_path, threshold=10000)
+    go(project)
+    with contextlib.closing(sqlite3.connect(project.folder / "store.sqlite3")) as db, db:
+        row = list(db.execute("SELECT * FROM runs").fetchone())
+        names = [c[1] for c in db.execute("PRAGMA table_info(runs)")]
+        at = {n: names.index(n) for n in names}
+        for n in range(400):
+            old = list(row)
+            old[at["seq"]], old[at["id"]], old[at["identity_digest"]] = -n - 1, f"RUN-old{n}", f"other{n}"
+            db.execute(f"INSERT INTO runs VALUES ({','.join('?' * len(old))})", old)
+            db.executemany("INSERT INTO observations VALUES (?, 'case', 'b', ?, 'BR-004/AC-01', 'pass', NULL, NULL, 1)", [(f"RUN-old{n}", f"C-{i}") for i in range(500)])
+    start = time.perf_counter()
+    assert look(project, release=True)["verdict"] == "PASSED"
+    assert time.perf_counter() - start < 2
 
 
 def test_flaky_code_is_unstable_until_reviewed(tmp_path):
@@ -444,6 +480,15 @@ def test_purge_backup_and_restore(tmp_path):
     archive.write_bytes(archive.read_bytes()[:-200])
     raises("BACKUP_CORRUPT", retention.restore, project, Answers("yes").ui, archive)
     raises("UNAPPROVED_PATH", retention.backup, project, project.root / "b.zip")
+
+
+def test_purge_never_exposes_an_older_pass(tmp_path):
+    """A run that can still count stays, even when the retention time is shorter than the accepted evidence age."""
+    project = ready(tmp_path, threshold=10000, policy={"retention_days": 1, "max_evidence_age_hours": 240})
+    go(project)
+    with project.store() as store:
+        assert retention.purge_plan(project, store, utc_now() + dt.timedelta(days=9))["runs"] == []
+        assert len(retention.purge_plan(project, store, utc_now() + dt.timedelta(days=11))["runs"]) == 1
 
 
 def test_removed_requirement_keeps_its_failure_history(tmp_path):

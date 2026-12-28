@@ -88,6 +88,8 @@ def cmd_import(ctx: Context):
             raise Invalid("INVALID_COMMAND", f"--map {item!r} has no '='.", "Use --map field=\"Column title\".")
         columns[field.strip()] = title.strip()
     draft = project.draft()
+    if sys.stderr.isatty():
+        print(f"Reading {plain(path.name)} ...", file=sys.stderr, flush=True)
     staged = import_file(resolved, name=name, sheets=o.sheet, columns=columns, saved_columns=None if o.remap else draft.saved_columns(o.replaces or name))
     plan = draft.stage(staged, replaces=o.replaces)
     with project.store() as store:
@@ -735,7 +737,16 @@ def main(argv: list[str] | None = None, ui: Interaction | None = None) -> int:
     try:
         options = build_parser().parse_args(argv)
         ctx = Context(options, ui)
-        code, result = options.run(ctx)
+        # Only commands that ask nothing. A notice must not appear in the middle of a prompt.
+        notice = threading.Timer(1, lambda: print(f"Working on '{options.command}' ...", file=sys.stderr, flush=True))
+        notice.daemon = True
+        silent = options.command in ("verify", "release-check", "analyze", "index", "integrity", "status", "history", "diagnostics")
+        if sys.stderr.isatty() and (silent or options.command == "report" and not options.include_values):
+            notice.start()
+        try:
+            code, result = options.run(ctx)
+        finally:
+            notice.cancel()
         if ctx.json:
             print(json.dumps(result if "schema_version" in result else {"schema_version": 1, **result}, ensure_ascii=False))
         return code

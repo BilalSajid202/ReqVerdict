@@ -239,10 +239,24 @@ class Store:
                 raise Internal("RUN_SUPERSEDED", "The run was closed by another process, so its results were discarded.", "Run again.")
 
     def runs(self) -> list[dict]:
-        out = self.rows("SELECT * FROM runs ORDER BY seq")
-        for run in out:
-            for field in ("identity", "scope", "counts"):
+        out = []
+        for row in self.rows("SELECT seq, id, baseline, profile, trust, isolated, identity_digest, scope, full, status, started_utc, ended_utc, reason, counts, "
+                             "record_digest FROM runs ORDER BY seq"):
+            run = _Run(row, store=self)
+            for field in ("scope", "counts"):
                 run[field] = json.loads(run[field]) if run[field] else None
+            out.append(run)
+        return out
+
+    def unstable(self, identity_digest: str) -> dict[tuple, dict[str, str]]:
+        """Items that gave different results in complete runs with identical inputs, with the status in each run."""
+        # CROSS JOIN makes SQLite pick the few matching runs first. It would otherwise scan the whole history.
+        same = "FROM runs r CROSS JOIN observations o ON o.run = r.id WHERE r.status = 'complete' AND r.identity_digest = ?"
+        out = {}
+        for item in self.rows(f"SELECT o.layer, o.binding, o.item, o.criterion {same} GROUP BY 1, 2, 3, 4 HAVING MIN(o.status) <> MAX(o.status)", identity_digest):
+            key = tuple(item.values())
+            out[key] = {r["run"]: r["status"] for r in self.rows(
+                f"SELECT o.run, o.status {same} AND o.layer = ? AND o.binding = ? AND o.item = ? AND o.criterion = ?", identity_digest, *key)}
         return out
 
     def observations(self, run: dict) -> list[dict]:
@@ -261,6 +275,20 @@ class Store:
         for name in ("baselines", "blobs"):
             if (self.folder / name).is_dir():
                 shutil.copytree(self.folder / name, target / name)
+
+
+class _Run(dict):
+    """A run row. The identity lists every project file, so it is read only when it is needed."""
+
+    def __init__(self, row: dict, store: Store):
+        super().__init__(row)
+        self._store = store
+
+    def __missing__(self, key: str) -> object:
+        if key != "identity":
+            raise KeyError(key)
+        self[key] = json.loads(self._store.rows("SELECT identity FROM runs WHERE id = ?", self["id"])[0]["identity"])
+        return self[key]
 
 
 def _records_digest(rows: list[dict]) -> str:

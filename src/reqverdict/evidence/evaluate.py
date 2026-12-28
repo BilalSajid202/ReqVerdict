@@ -87,8 +87,9 @@ class _Evaluator:
         self.excluded: list[dict] = []
         self.runs = store.runs() if baseline else []
         self._observations: dict[str, list[dict]] = {}
+        self._grouped: dict[str, dict[str, list[dict]]] = {}
         self._stale: dict[str, list[str]] = {}
-        self._history: dict[tuple, dict[str, str]] = {}
+        self._unstable: dict[str, dict[tuple, dict[str, str]]] = {}
         if not baseline:
             return
         self.current = Current(project, baseline)
@@ -189,7 +190,7 @@ class _Evaluator:
             out["reasons"].append(reason(code, run=run["id"]))
         elif not run and (bindings or tests):
             out["reasons"].append(reason("UNTESTED"))
-        rows = [o for o in self._rows(run) if o["criterion"] == key] if run else []
+        rows = self._by_criterion(run).get(key, []) if run else []
         self._cases(key, bindings, rows, run, usable, out)
         self._tests(key, tests, rows, run, usable, out)
         for finding in self.integrity:
@@ -242,8 +243,10 @@ class _Evaluator:
 
     def _judge(self, item: dict, layer: str, binding: str, name: str, key: str, run: dict, out: dict) -> None:
         """Count one current observation, unless identical inputs gave a different result in another run."""
-        statuses = self._statuses(run, layer, binding, name, key)
-        if len(set(statuses.values())) > 1:
+        if run["identity_digest"] not in self._unstable:
+            self._unstable[run["identity_digest"]] = self.store.unstable(run["identity_digest"])
+        statuses = self._unstable[run["identity_digest"]].get((layer, binding, name, key))
+        if statuses:
             finding = {"id": "U-" + digest([layer, binding, name, key, sorted(statuses.items())])[:12], "code": "UNSTABLE", "path": item["path"], "test": name,
                        "criterion": key, "material": True, "old_line": None, "new_line": None,
                        "message": f"{name} gave {', '.join(sorted(set(statuses.values())))} for identical inputs."}
@@ -254,14 +257,6 @@ class _Evaluator:
             out["passes"] += 1
         else:
             out["reasons"].append(reason(item_code(layer, item["status"], item["code"]), item=name, detail=item["code"]))
-
-    def _statuses(self, run: dict, layer: str, binding: str, name: str, key: str) -> dict[str, str]:
-        if not self._history:
-            for other in self.runs:
-                if other["status"] == "complete":
-                    for o in self._rows(other):
-                        self._history.setdefault((other["identity_digest"], o["layer"], o["binding"], o["item"], o["criterion"]), {})[other["id"]] = o["status"]
-        return self._history.get((run["identity_digest"], layer, binding, name, key), {})
 
     def _finding(self, finding: dict, code: str, out: dict, item: str) -> bool:
         """Return True when a reviewer accepted this exact finding."""
@@ -277,6 +272,13 @@ class _Evaluator:
         if run["id"] not in self._observations:
             self._observations[run["id"]] = self.store.observations(run) if run["status"] == "complete" else []
         return self._observations[run["id"]]
+
+    def _by_criterion(self, run: dict) -> dict[str, list[dict]]:
+        if run["id"] not in self._grouped:
+            grouped = self._grouped[run["id"]] = {}
+            for row in self._rows(run):
+                grouped.setdefault(row["criterion"], []).append(row)
+        return self._grouped[run["id"]]
 
     def _staleness(self, run: dict) -> list[str]:
         if run["id"] not in self._stale:
@@ -326,7 +328,7 @@ class _Evaluator:
         policy = self.baseline["policy"]
         used = [self.latest[c["key"]] for r in requirements for c in r["criteria"] if c["kind"] == "table" and c["key"] in self.latest]
         if any(c["kind"] == "table" for r in requirements for c in r["criteria"]) and not any(
-                r["full"] and r["status"] == "complete" and not self._staleness(r) for r in self.runs):
+                r["full"] and r["status"] == "complete" and r["baseline"] == self.baseline["baseline_id"] and not self._staleness(r) for r in reversed(self.runs)):
             out.append(reason("PARTIAL_SCOPE"))
         if policy["required_trust"] == "reviewed-runner" and (any(r["trust"] != "reviewed-runner" for r in used)):
             out.append(reason("TRUST_LEVEL"))
@@ -356,12 +358,15 @@ class _Evaluator:
             for requirement in self.store.baseline(baseline_id)["requirements"]:
                 if requirement["id"] not in now:
                     out[requirement["id"]] = {"id": requirement["id"], "text": requirement["text"], "baseline": baseline_id, "last_result": "none"}
-        for run in self.runs:
-            if run["status"] != "complete" or not any(k.split("/")[0] in out for k in run["scope"]["criteria"]):
-                continue
-            for rid in {k.split("/")[0] for k in run["scope"]["criteria"]} & set(out):
+        missing = set(out)
+        for run in reversed(self.runs):
+            found = {k.split("/")[0] for k in run["scope"]["criteria"]} & missing if run["status"] == "complete" else set()
+            for rid in found:
                 statuses = {o["status"] for o in self._rows(run) if o["criterion"].split("/")[0] == rid}
                 out[rid] |= {"last_result": "failed" if "fail" in statuses else "passed" if statuses == {"pass"} else "incomplete", "run": run["id"]}
+            missing -= found
+            if not missing:
+                break
         return sorted(out.values(), key=lambda r: r["id"])
 
 

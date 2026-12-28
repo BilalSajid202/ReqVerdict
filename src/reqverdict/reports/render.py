@@ -7,6 +7,7 @@ import html
 import io
 
 from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
@@ -43,30 +44,38 @@ def _csv(tables: dict, evaluation: dict) -> bytes:
 
 
 def _xlsx(tables: dict, evaluation: dict) -> bytes:
-    book = Workbook()
-    book.remove(book.active)
+    book = Workbook(write_only=True)  # Streams rows, so a large matrix stays fast.
     fills = {"FAILED": "F8D7DA", "VERIFIED": "D4EDDA", "PASSED": "D4EDDA", "fail": "F8D7DA"}
     for name, (header, rows) in tables.items():
         sheet = book.create_sheet(name)
-        sheet.append(header)
-        for cell in sheet[1]:
-            cell.font = Font(bold=True)
-        for number, row in enumerate(rows, 2):
-            for column, value in enumerate(row, 1):
-                cell = sheet.cell(number, column)
-                safe = spreadsheet_safe(value)
-                cell.value = safe
-                if isinstance(safe, str):
-                    cell.data_type = "s"  # Text stays text, even when it looks like a formula or a number.
-                    cell.alignment = Alignment(wrap_text=len(safe) > 40, vertical="top")
-                if safe in fills:
-                    cell.fill = PatternFill("solid", fgColor=fills[safe])
+        sheet.freeze_panes = "A2"
         for column, title in enumerate(header, 1):
             longest = max([len(title), *(len(str(r[column - 1])) for r in rows[:200])])
             sheet.column_dimensions[get_column_letter(column)].width = min(60, longest + 3)
-        sheet.freeze_panes = "A2"
+
+        def style(**options) -> object:
+            """A finished cell style. Setting each property on every cell would dominate the export time."""
+            cell = WriteOnlyCell(sheet)
+            for key, value in options.items():
+                setattr(cell, key, value)
+            return cell._style
+        short, long = Alignment(vertical="top"), Alignment(vertical="top", wrap_text=True)
+        styles = {None: style(alignment=short), "long": style(alignment=long), "head": style(font=Font(bold=True), alignment=short)}
+        styles |= {word: style(alignment=short, fill=PatternFill("solid", fgColor=color)) for word, color in fills.items()}
+
+        def cell(value: object, kind: str | None = None) -> object:
+            safe = spreadsheet_safe(value)
+            if not isinstance(safe, str):
+                return safe
+            out = WriteOnlyCell(sheet, safe)
+            out.data_type = "s"  # Text stays text, even when it looks like a formula or a number.
+            out._style = styles[kind or (safe if safe in fills else "long" if len(safe) > 40 else None)]
+            return out
+        sheet.append([cell(title, "head") for title in header])
+        for row in rows:
+            sheet.append([cell(value) for value in row])
         if rows:
-            sheet.auto_filter.ref = sheet.dimensions
+            sheet.auto_filter.ref = f"A1:{get_column_letter(len(header))}{len(rows) + 1}"
     out = io.BytesIO()
     book.save(out)
     return out.getvalue()

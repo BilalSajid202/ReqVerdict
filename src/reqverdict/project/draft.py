@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import copy
+import functools
+import json
 import pathlib
 import uuid
 
 from ..codemap import bindings as binding_rules
 from ..codemap import index as code_index
 from ..core import schema
-from ..core.canonical import digest, loads_strict, pretty
+from ..core.canonical import clone, digest, loads_strict, pretty
 from ..core.errors import Internal, Invalid
 from ..core.files import FileLock, atomic_write, inside, is_link, walk
 from ..importers.staging import Staged
@@ -108,26 +110,34 @@ def _check_requirements(value: dict) -> dict:
         raise Invalid("SCHEMA_VIOLATION", "The draft requirements file has an unexpected structure.", "Import the source document again.")
     out, seen = [], set()
     for item in value["requirements"]:
-        try:
-            raw, sources = _strip(item)
-            probe = raw | {"schema_version": 1, "priority": raw["priority"] or "low"}
-            probe["criteria"] = raw["criteria"] or [{"id": "X", "kind": "manual", "text": "x"}]
-        except (TypeError, KeyError, AttributeError):
-            raise Invalid("SCHEMA_VIOLATION", "The draft contains a malformed requirement.", "Import the source document again.") from None
-        schema.check(probe, "requirement.v1", "draft requirement")
-        if raw["id"] in seen:
-            raise Invalid("DUPLICATE_ID", f"The draft repeats {raw['id']}.", "Import the source document again.")
-        seen.add(raw["id"])
-        clean = model.normalize_requirement(raw, item["source"])
-        for criterion, rows in zip(clean["criteria"], sources):
-            for row, source in zip(criterion.get("rows", []), rows):
-                row["source"] = source
+        clean = json.loads(_check_requirement(json.dumps(item, ensure_ascii=False)))
+        if clean["id"] in seen:
+            raise Invalid("DUPLICATE_ID", f"The draft repeats {clean['id']}.", "Import the source document again.")
+        seen.add(clean["id"])
         out.append(clean)
     return value | {"requirements": out}
 
 
+@functools.lru_cache(maxsize=20_000)
+def _check_requirement(text: str) -> str:
+    """Remembered by content, so the editor validates only the requirements that changed."""
+    item = json.loads(text)
+    try:
+        raw, sources = _strip(item)
+        probe = raw | {"schema_version": 1, "priority": raw["priority"] or "low"}
+        probe["criteria"] = raw["criteria"] or [{"id": "X", "kind": "manual", "text": "x"}]
+    except (TypeError, KeyError, AttributeError):
+        raise Invalid("SCHEMA_VIOLATION", "The draft contains a malformed requirement.", "Import the source document again.") from None
+    schema.check(probe, "requirement.v1", "draft requirement")
+    clean = model.normalize_requirement(raw, item["source"])
+    for criterion, rows in zip(clean["criteria"], sources):
+        for row, source in zip(criterion.get("rows", []), rows):
+            row["source"] = source
+    return json.dumps(clean, ensure_ascii=False)
+
+
 def _strip(item: dict) -> tuple[dict, list]:
-    raw = copy.deepcopy(item)
+    raw = clone(item)
     source = raw.pop("source")
     if source is not None and not (isinstance(source, dict) and isinstance(source.get("locations", []), list)):
         raise TypeError

@@ -71,7 +71,7 @@ def run(project: Project, profile_name: str, *, wanted: list[str] | None = None,
             folder.mkdir(parents=True)
             report({"phase": "snapshot", "run": run_id, "done": 0, "total": 0})
             files = _snapshot(project.root, folder / "candidate", policy)
-            who = _identity(profile, baseline, files, folder)
+            who = _identity(profile, baseline, files, folder, project.root)
             who["git"] = identity.git_revision(project.root)
             trust = "reviewed-runner" if isolated and admin.managed_runner() else "local"
             store.begin_run({"id": run_id, "baseline": baseline["baseline_id"], "profile": profile_name, "trust": trust, "isolated": int(isolated),
@@ -117,14 +117,14 @@ def _snapshot(root: pathlib.Path, target: pathlib.Path, policy: dict) -> dict[st
     return files
 
 
-def _identity(profile: dict, baseline: dict, files: dict[str, str], folder: pathlib.Path) -> dict:
+def _identity(profile: dict, baseline: dict, files: dict[str, str], folder: pathlib.Path, root: pathlib.Path) -> dict:
     out = {"baseline": baseline["baseline_id"], "content": digest(files), "files": files, "runner": identity.runner_identity(),
            "profile": profiles.profile_digest(profile)}
     if profile["runner"] == "container":
         facts = {"runner": "container", "image": profile["image"]}
         return out | {"facts": facts, "interpreter": profile["image"], "dependencies": profile["image"]}
     facts = environment.probe(profile["python"], folder) | {"runner": "local", "python": profile["python"]}
-    return out | {"facts": facts} | environment.local_identity(facts, profile["python"])
+    return out | {"facts": facts} | environment.local_identity(facts, profile["python"], root, files)
 
 
 def _remove(folder: pathlib.Path) -> None:

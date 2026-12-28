@@ -1,0 +1,280 @@
+{
+  "schema_version": 1,
+  "kind": "rtm",
+  "operation": "release-check",
+  "scope": "release",
+  "verdict": "FAILED",
+  "baseline": "BL-01b07fbf6ebc891a",
+  "generated_utc": "2026-12-28T13:20:29.316Z",
+  "applicable": 1,
+  "verified": 0,
+  "failed": 1,
+  "unresolved": 0,
+  "codes": [
+    "RULE_MISMATCH"
+  ],
+  "critical_failures": [
+    "BR-004"
+  ],
+  "metrics": {
+    "mapped": {
+      "label": "Requirements whose decision tables all have an approved binding",
+      "numerator": 1,
+      "denominator": 1,
+      "percent": 100.0
+    },
+    "automated": {
+      "label": "Requirements whose decision tables all have approved cases",
+      "numerator": 1,
+      "denominator": 1,
+      "percent": 100.0
+    },
+    "verified": {
+      "label": "Requirements with complete, current, passing evidence",
+      "numerator": 0,
+      "denominator": 1,
+      "percent": 0.0
+    },
+    "manual": {
+      "label": "Requirements whose manual checks are current and passed",
+      "numerator": 0,
+      "denominator": 0,
+      "percent": null
+    },
+    "exclusions": 0
+  },
+  "identity": {
+    "content": "ce930faf03131c2140784885dcb65361ec1e2b6dda015c68e9af44e6f45c25b4",
+    "policy": "1fdf9291af6b272b42d24d75bba0db4e6606db23bf34b14bfd939e7cdd1d3335",
+    "runner": "6edda69ef81929f3bad7bac96bf5774c10bdbae2ac71a4295cafe7997cdc7eb9",
+    "runs": [
+      {
+        "id": "RUN-aedc0bf8edc1408f",
+        "status": "complete",
+        "profile": "local",
+        "trust": "local",
+        "isolated": false,
+        "full": true,
+        "started_utc": "2026-12-28T13:20:28.518Z",
+        "ended_utc": "2026-12-28T13:20:29.114Z",
+        "git": null,
+        "identity": "aa7288e74a466f70ce082feb6626d26a970a0afb40282521823c17ff566ebf91",
+        "counts": {
+          "fail": 2,
+          "pass": 8,
+          "total": 10
+        },
+        "stale": []
+      }
+    ]
+  },
+  "requirements": [
+    {
+      "requirement": "BR-004",
+      "revision": 1,
+      "priority": "critical",
+      "text": "Orders above USD 100.00 receive a 10 percent discount.",
+      "state": "FAILED",
+      "reason": "The code returned an outcome that the approved rule does not allow.",
+      "next_action": "Compare the code with the cited rule, then run again.",
+      "source": "BRD.csv line 2, line 3"
+    }
+  ],
+  "criteria": [
+    {
+      "requirement": "BR-004",
+      "criterion": "AC-01",
+      "kind": "table",
+      "text": "",
+      "state": "FAILED",
+      "cases_passed": 8,
+      "cases": 10,
+      "tests_passed": 0,
+      "tests": 0,
+      "reason": "The code returned an outcome that the approved rule does not allow."
+    }
+  ],
+  "rules": [
+    {
+      "requirement": "BR-004",
+      "criterion": "AC-01",
+      "rule": "R-01",
+      "condition": "0 <= amount_cents <= 10000",
+      "expected_outcome": "0",
+      "source": "BRD.csv line 2"
+    },
+    {
+      "requirement": "BR-004",
+      "criterion": "AC-01",
+      "rule": "R-02",
+      "condition": "10001 <= amount_cents <= 1000000",
+      "expected_outcome": "10% of amount_cents, round floor",
+      "source": "BRD.csv line 3"
+    }
+  ],
+  "cases": [
+    {
+      "requirement": "BR-004",
+      "criterion": "AC-01",
+      "rule": "R-01",
+      "source": "BRD.csv line 2",
+      "case": "C-51ce5dc9b659",
+      "code_symbol": "services.discount:calculate_discount",
+      "input": "(masked)",
+      "expected": "(masked)",
+      "observed": "(masked)",
+      "status": "pass",
+      "reason_code": "",
+      "evidence": "current",
+      "run": "RUN-aedc0bf8edc1408f",
+      "recorded_utc": "2026-12-28T13:20:29.114Z"
+    },
+    {
+      "requirement": "BR-004",
+      "criterion": "AC-01",
+      "rule": "R-01",
+      "source": "BRD.csv line 2",
+      "case": "C-9d54b4df1af1",
+      "code_symbol": "services.discount:calculate_discount",
+      "input": "(masked)",
+      "expected": "(masked)",
+      "observed": "(masked)",
+      "status": "pass",
+      "reason_code": "",
+      "evidence": "current",
+      "run": "RUN-aedc0bf8edc1408f",
+      "recorded_utc": "2026-12-28T13:20:29.114Z"
+    },
+    {
+      "requirement": "BR-004",
+      "criterion": "AC-01",
+      "rule": "R-01",
+      "source": "BRD.csv line 2",
+      "case": "C-8469c9746f27",
+      "code_symbol": "services.discount:calculate_discount",
+      "input": "(masked)",
+      "expected": "(masked)",
+      "observed": "(masked)",
+      "status": "pass",
+      "reason_code": "",
+      "evidence": "current",
+      "run": "RUN-aedc0bf8edc1408f",
+      "recorded_utc": "2026-12-28T13:20:29.114Z"
+    },
+    {
+      "requirement": "BR-004",
+      "criterion": "AC-01",
+      "rule": "R-01",
+      "source": "BRD.csv line 2",
+      "case": "C-2a1cf4b08d88",
+      "code_symbol": "services.discount:calculate_discount",
+      "input": "(masked)",
+      "expected": "(masked)",
+      "observed": "(masked)",
+      "status": "pass",
+      "reason_code": "",
+      "evidence": "current",
+      "run": "RUN-aedc0bf8edc1408f",
+      "recorded_utc": "2026-12-28T13:20:29.114Z"
+    },
+    {
+      "requirement": "BR-004",
+      "criterion": "AC-01",
+      "rule": "R-01",
+      "source": "BRD.csv line 2",
+      "case": "C-1d41ed63ef38",
+      "code_symbol": "services.discount:calculate_discount",
+      "input": "(masked)",
+      "expected": "(masked)",
+      "observed": "(masked)",
+      "status": "pass",
+      "reason_code": "",
+      "evidence": "current",
+      "run": "RUN-aedc0bf8edc1408f",
+      "recorded_utc": "2026-12-28T13:20:29.114Z"
+    },
+    {
+      "requirement": "BR-004",
+      "criterion": "AC-01",
+      "rule": "R-02",
+      "source": "BRD.csv line 3",
+      "case": "C-3d77504a2669",
+      "code_symbol": "services.discount:calculate_discount",
+      "input": "(masked)",
+      "expected": "(masked)",
+      "observed": "(masked)",
+      "status": "fail",
+      "reason_code": "VALUE_MISMATCH",
+      "evidence": "current",
+      "run": "RUN-aedc0bf8edc1408f",
+      "recorded_utc": "2026-12-28T13:20:29.114Z"
+    },
+    {
+      "requirement": "BR-004",
+      "criterion": "AC-01",
+      "rule": "R-02",
+      "source": "BRD.csv line 3",
+      "case": "C-bab24774ec9c",
+      "code_symbol": "services.discount:calculate_discount",
+      "input": "(masked)",
+      "expected": "(masked)",
+      "observed": "(masked)",
+      "status": "fail",
+      "reason_code": "VALUE_MISMATCH",
+      "evidence": "current",
+      "run": "RUN-aedc0bf8edc1408f",
+      "recorded_utc": "2026-12-28T13:20:29.114Z"
+    },
+    {
+      "requirement": "BR-004",
+      "criterion": "AC-01",
+      "rule": "R-02",
+      "source": "BRD.csv line 3",
+      "case": "C-f5b00099191f",
+      "code_symbol": "services.discount:calculate_discount",
+      "input": "(masked)",
+      "expected": "(masked)",
+      "observed": "(masked)",
+      "status": "pass",
+      "reason_code": "",
+      "evidence": "current",
+      "run": "RUN-aedc0bf8edc1408f",
+      "recorded_utc": "2026-12-28T13:20:29.114Z"
+    },
+    {
+      "requirement": "BR-004",
+      "criterion": "AC-01",
+      "rule": "R-02",
+      "source": "BRD.csv line 3",
+      "case": "C-301a7638219b",
+      "code_symbol": "services.discount:calculate_discount",
+      "input": "(masked)",
+      "expected": "(masked)",
+      "observed": "(masked)",
+      "status": "pass",
+      "reason_code": "",
+      "evidence": "current",
+      "run": "RUN-aedc0bf8edc1408f",
+      "recorded_utc": "2026-12-28T13:20:29.114Z"
+    },
+    {
+      "requirement": "BR-004",
+      "criterion": "AC-01",
+      "rule": "R-02",
+      "source": "BRD.csv line 3",
+      "case": "C-f12951af16bf",
+      "code_symbol": "services.discount:calculate_discount",
+      "input": "(masked)",
+      "expected": "(masked)",
+      "observed": "(masked)",
+      "status": "pass",
+      "reason_code": "",
+      "evidence": "current",
+      "run": "RUN-aedc0bf8edc1408f",
+      "recorded_utc": "2026-12-28T13:20:29.114Z"
+    }
+  ],
+  "tests": [],
+  "manual": [],
+  "exceptions": []
+}

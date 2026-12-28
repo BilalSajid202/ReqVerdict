@@ -3,7 +3,6 @@ import json
 import pathlib
 import random
 
-import jsonschema
 import pytest
 
 from reqverdict.core import schema
@@ -56,6 +55,7 @@ def _mutate(value, rng):
 
 
 def test_validator_agrees_with_jsonschema():
+    jsonschema = pytest.importorskip("jsonschema")
     """Differential check against the reference implementation."""
     document = json.loads((EXAMPLE / "BRD.json").read_text("utf-8"))
     contract = schema.load("requirement.v1")
@@ -73,6 +73,7 @@ def test_validator_agrees_with_jsonschema():
 
 
 def test_every_schema_is_supported():
+    jsonschema = pytest.importorskip("jsonschema")
     for path in (ROOT / "src/reqverdict/schemas").glob("*.json"):
         contract = schema.load(path.stem)
         jsonschema.Draft202012Validator.check_schema(contract)

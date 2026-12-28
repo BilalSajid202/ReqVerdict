@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import ast
+import collections
+import hashlib
 import io
 import pathlib
 import re
 import tokenize
+from collections.abc import Iterator
 
 _DYNAMIC = {"getattr", "eval", "exec", "__import__", "globals", "locals", "vars", "setattr", "compile"}
 _TAG = re.compile(r"#\s*@requirement\s+([A-Za-z][\w./-]*(?:\s*,\s*[A-Za-z][\w./-]*)*)")
@@ -35,23 +38,66 @@ def is_test_file(rel: str) -> bool:
     return name.startswith("test_") or name.endswith("_test.py")
 
 
+_CACHE: collections.OrderedDict[tuple, dict] = collections.OrderedDict()  # Results by content, so an editor reparses only what changed.
+_CACHE_FILES = 5000
+
+
 def build(root: pathlib.Path, files: list[str], source_roots: list[str]) -> dict:
+    """The result may share entries with later results. Do not modify it."""
     out: dict = {"symbols": {}, "tests": {}, "tags": [], "issues": [], "files": 0}
     for rel in files:
         if not rel.endswith(".py"):
             continue
         out["files"] += 1
         data = (root / rel).read_bytes()
-        try:
-            encoding, _ = tokenize.detect_encoding(io.BytesIO(data).readline)
-            text = data.decode(encoding)
-            tree = ast.parse(data, filename=rel)
-        except (SyntaxError, ValueError, UnicodeError, LookupError, RecursionError, MemoryError) as exc:
-            out["issues"].append({"code": "SYNTAX_ERROR", "path": rel, "line": getattr(exc, "lineno", None) or 1,
-                                  "message": "The file cannot be parsed, so its functions are unknown."})
-            continue
-        _Module(out, rel, module_name(rel, source_roots), text).run(tree)
+        module = module_name(rel, source_roots)
+        key = (rel, module, hashlib.sha256(data).digest())
+        found = _CACHE.pop(key, None) or _read(rel, module, data)
+        _CACHE[key] = found
+        if len(_CACHE) > _CACHE_FILES:
+            _CACHE.popitem(last=False)
+        out["tests"] |= found["tests"]
+        out["tags"] += found["tags"]
+        out["issues"] += found["issues"]
+        for symbol, entry in found["symbols"].items():
+            if symbol in out["symbols"]:
+                out["issues"].append({"code": "AMBIGUOUS_SYMBOL", "path": rel, "line": entry["line"], "message": f"{symbol} is defined more than once."})
+                entry = entry | {"uncertain": [*entry["uncertain"], "defined more than once"]}
+            out["symbols"][symbol] = entry
     return out
+
+
+def _read(rel: str, module: str | None, data: bytes) -> dict:
+    out: dict = {"symbols": {}, "tests": {}, "tags": [], "issues": []}
+    try:
+        encoding, _ = tokenize.detect_encoding(io.BytesIO(data).readline)
+        text = data.decode(encoding)
+        tree = ast.parse(data, filename=rel)
+        _Module(out, rel, module, text).run(tree)
+    except (SyntaxError, ValueError, UnicodeError, LookupError, RecursionError, MemoryError) as exc:
+        return {"symbols": {}, "tests": {}, "tags": [], "issues": [{
+            "code": "SYNTAX_ERROR", "path": rel, "line": getattr(exc, "lineno", None) or 1, "message": "The file cannot be parsed, so its functions are unknown."}]}
+    return out
+
+
+_NO_NODES = {int, str, type(None), ast.Load, ast.Store, ast.Del}
+
+
+def _nodes(start: list, stop: tuple) -> Iterator[ast.AST]:
+    """All nodes below `start`, without what lies inside a `stop` node. Much faster than ast.walk."""
+    stack = start
+    while stack:
+        node = stack.pop()
+        yield node
+        kind = node.__class__
+        if kind is ast.Name or kind is ast.Constant or isinstance(node, stop):
+            continue
+        for value in node.__dict__.values():
+            if value.__class__ is list:
+                if value:
+                    stack += [v for v in value if isinstance(v, ast.AST)]
+            elif value.__class__ not in _NO_NODES and isinstance(value, ast.AST):
+                stack.append(value)
 
 
 class _Module:
@@ -63,7 +109,7 @@ class _Module:
         self.functions: list[tuple[ast.AST, str, str]] = []
 
     def run(self, tree: ast.Module) -> None:
-        for node in ast.walk(tree):
+        for node in _nodes([tree], (ast.expr,)):  # Imports are statements.
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     self.imports[alias.asname or alias.name.split(".")[0]] = alias.name if alias.asname else alias.name.split(".")[0]
@@ -127,9 +173,10 @@ class _Module:
             kind = next(d for d in decorators if d in ("staticmethod", "classmethod"))
         params = self._parameters(node.args, skip_first=kind in ("method", "classmethod"))
         constants, calls, uncertain, generator = {}, set(), [], False
-        for child in self._own(node):
-            if isinstance(child, ast.Name) and isinstance(child.ctx, ast.Load) and child.id in self.constants:
-                constants[child.id] = self.constants[child.id]
+        for child in _nodes(list(ast.iter_child_nodes(node)), (*_FUNCTION, ast.ClassDef, ast.Lambda)):
+            if isinstance(child, ast.Name):
+                if child.id in self.constants and isinstance(child.ctx, ast.Load):
+                    constants[child.id] = self.constants[child.id]
             elif isinstance(child, ast.Call):
                 self._call(child, calls, uncertain)
             elif isinstance(child, (ast.Yield, ast.YieldFrom)):
@@ -146,16 +193,6 @@ class _Module:
             self._issue("AMBIGUOUS_SYMBOL", node.lineno, f"{symbol} is defined more than once.")
             entry["uncertain"].append("defined more than once")
         self.out["symbols"][symbol] = entry
-
-    @staticmethod
-    def _own(node):
-        """Nodes of this function without the bodies of nested functions and classes."""
-        stack = list(ast.iter_child_nodes(node))
-        while stack:
-            child = stack.pop()
-            yield child
-            if not isinstance(child, (*_FUNCTION, ast.ClassDef, ast.Lambda)):
-                stack.extend(ast.iter_child_nodes(child))
 
     @staticmethod
     def _parameters(args: ast.arguments, skip_first: bool) -> dict:

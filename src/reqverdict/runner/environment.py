@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import pathlib
 import subprocess
+from collections.abc import Callable, Collection
 
 from ..core.canonical import digest, digest_bytes
 from ..core.errors import Internal
@@ -43,8 +45,27 @@ def probe(python: str, folder: pathlib.Path) -> dict:
     return found
 
 
-def installed(sites: list[str]) -> list[str]:
-    """Every distribution, path file and loose module, with a digest of its installation record."""
+_SKIP = {"__pycache__", ".git", "node_modules"}
+
+
+def _package(folder: str) -> str:
+    """Size and time of every file. Hashing a whole environment would make each check slow, and a new time can only ask for a new run."""
+    seen = []
+    pending = [folder]
+    while pending:
+        with contextlib.suppress(OSError):
+            for entry in os.scandir(pending.pop()):
+                if entry.is_dir(follow_symlinks=False):
+                    if entry.name not in _SKIP:
+                        pending.append(entry.path)
+                else:
+                    info = entry.stat(follow_symlinks=False)
+                    seen.append([entry.path[len(folder):], info.st_size, info.st_mtime_ns])
+    return digest(sorted(seen))
+
+
+def installed(sites: list[str], covered: Callable[[str], bool]) -> list[str]:
+    """Every distribution, package and loose module. `covered` names folders that the content identity already hashes."""
     out = []
     for number, site in enumerate(sites):
         try:
@@ -59,6 +80,8 @@ def installed(sites: list[str]) -> list[str]:
                 out.append(f"{number}:{entry.name}:{hash_file(record) if record else 'no record'}")
             elif entry.name.endswith((".pth", ".egg-link", ".py")) and entry.is_file():
                 out.append(f"{number}:{entry.name}:{hash_file(path)}")
+            elif entry.is_dir() and entry.name not in _SKIP and not covered(entry.path):
+                out.append(f"{number}:{entry.name}:{_package(entry.path)}")
     return out
 
 
@@ -70,11 +93,12 @@ def _executable(path: str) -> str:
         return digest([os.path.realpath(path), info.st_size if info else None])
 
 
-def local_identity(facts: dict, python: str) -> dict:
+def local_identity(facts: dict, python: str, root: pathlib.Path, files: Collection[str]) -> dict:
     """Combine recorded facts with the current state on disk. The same function serves the run and every later check."""
+    folders = {os.path.normcase(root / parent) for f in files for parent in pathlib.PurePosixPath(f).parents}
     config = pathlib.Path(python).parent.parent / "pyvenv.cfg"
     return {
         "interpreter": digest([facts["version"], facts["implementation"], facts["platform"], _executable(python), _executable(facts["base"]),
                                digest_bytes(config.read_bytes()) if config.is_file() else None]),
-        "dependencies": digest(installed(facts["sites"])),
+        "dependencies": digest(installed(facts["sites"], lambda path: os.path.normcase(path) in folders)),
     }

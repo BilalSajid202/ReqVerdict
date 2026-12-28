@@ -59,6 +59,7 @@ class Current:
     def __init__(self, project, baseline: dict):
         self.files = content(project.root, baseline["policy"])
         self.content = digest(self.files)
+        self.root = project.root
         self.baseline = baseline["baseline_id"]
         self.runner = runner_identity()
         self.profiles = {n: p for n, p in profiles.load_all(project).items()}
@@ -75,7 +76,7 @@ class Current:
         else:
             key = digest(old["facts"])
             if key not in self._environments:
-                self._environments[key] = environment.local_identity(old["facts"], old["facts"]["python"])
+                self._environments[key] = environment.local_identity(old["facts"], old["facts"]["python"], self.root, self.files)
             now |= self._environments[key]
         return [code for field, code in _COMPARED.items() if old[field] != now[field]]
 

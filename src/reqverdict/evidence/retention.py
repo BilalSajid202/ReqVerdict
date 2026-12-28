@@ -26,7 +26,9 @@ _BACKUP_LIMIT = 1024 * 1024 * 1024
 def purge_plan(project: Project, store: Store, now: dt.datetime | None = None) -> dict:
     """Runs and manual checks past their retention. Anything linked to a recorded decision stays."""
     baseline = store.baseline()
-    days = (baseline["policy"] if baseline else project.draft().policy)["retention_days"]
+    policy = baseline["policy"] if baseline else project.draft().policy
+    # A run that is young enough to count is never purged. Otherwise an older pass that a decision protects could replace a deleted failure.
+    days = max(policy["retention_days"], -(-policy["max_evidence_age_hours"] // 24))
     limit = (now or utc_now()) - dt.timedelta(days=days)
     linked = {run for d in store.rows("SELECT runs FROM decisions") for run in json.loads(d["runs"])}
     runs = [r for r in store.runs() if parse_iso(r["ended_utc"] or r["started_utc"]) < limit]

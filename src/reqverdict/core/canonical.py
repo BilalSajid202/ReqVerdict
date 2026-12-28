@@ -21,6 +21,11 @@ def digest(obj: Any) -> str:
     return hashlib.sha256(canonical(obj).encode("utf-8", "surrogatepass")).hexdigest()
 
 
+def clone(obj: Any) -> Any:
+    """A deep copy of plain JSON data. Several times faster than copy.deepcopy."""
+    return json.loads(json.dumps(obj, ensure_ascii=False))
+
+
 def digest_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 

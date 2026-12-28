@@ -6,7 +6,6 @@ import shutil
 import subprocess
 import sys
 
-import jsonschema
 import pytest
 from openpyxl import load_workbook
 
@@ -100,7 +99,7 @@ def test_summaries_match_the_schema_and_leak_nothing(shell):
     pilot(shell)
     for command in ("verify", "release-check"):
         shell.json(command, "--summary-only")
-        jsonschema.validate(json.loads(shell.out), contract)
+        assert not schema.errors(json.loads(shell.out), contract)
         text = shell.out + shell.err
         assert len(shell.out) < 4096 and not re.search(r"BR-004|discount|Orders|10001|services", text)
 

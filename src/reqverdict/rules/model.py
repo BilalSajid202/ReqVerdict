@@ -7,11 +7,12 @@ A missing condition means that the row applies to every value of that input.
 
 from __future__ import annotations
 
-import copy
+import functools
+import json
 from decimal import Decimal
 from typing import Any, Iterator
 
-from ..core.canonical import canonical, digest
+from ..core.canonical import canonical, clone, digest
 from ..core.errors import Invalid
 
 PRIORITIES = ("critical", "high", "medium", "low")
@@ -261,7 +262,7 @@ def meaning(requirement: dict) -> dict:
 
 
 def criterion_meaning(criterion: dict) -> dict:
-    out = copy.deepcopy(criterion)
+    out = clone(criterion)
     if out["kind"] == "table":
         out["inputs"].sort(key=lambda i: i["name"])
         for spec in out["inputs"]:
@@ -280,7 +281,13 @@ def criterion_meaning(criterion: dict) -> dict:
 
 
 def meaning_digest(requirement: dict) -> str:
-    return digest(meaning(requirement))
+    return _meaning_digest(json.dumps(requirement, ensure_ascii=False))
+
+
+@functools.lru_cache(maxsize=20_000)
+def _meaning_digest(requirement: str) -> str:
+    """Remembered by content, because one evaluation compares each requirement several times."""
+    return digest(meaning(json.loads(requirement)))
 
 
 def criteria_of(requirements: list[dict]) -> Iterator[tuple[dict, dict]]:

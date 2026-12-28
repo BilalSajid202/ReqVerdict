@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width">
+<title>ReqVerdict: FAILED</title><style>body{font:16px/1.5 system-ui,sans-serif;margin:2rem;color:#1b1b1b;background:#fff}table{border-collapse:collapse;margin:0 0 2rem}
+caption{text-align:left;font-weight:600;font-size:1.25rem;padding:.5rem 0}th,td{border:1px solid #767676;padding:.35rem .6rem;text-align:left;vertical-align:top;
+overflow-wrap:anywhere;max-width:28rem}thead th{background:#ececec}.scroll{overflow-x:auto}</style></head><body>
+<h1>Requirements traceability matrix: FAILED</h1>
+<div class="scroll" tabindex="0" role="region" aria-label="Summary"><table><caption>Summary</caption><thead><tr><th scope="col">Item</th><th scope="col">Value</th></tr></thead><tbody>
+<tr><th scope="row">Project</th><td>discount</td></tr>
+<tr><th scope="row">Verdict</th><td>FAILED</td></tr>
+<tr><th scope="row">Scope</th><td>release</td></tr>
+<tr><th scope="row">Baseline</th><td>BL-01b07fbf6ebc891a</td></tr>
+<tr><th scope="row">Generated (UTC)</th><td>2026-12-28T13:20:29.388Z</td></tr>
+<tr><th scope="row">Applicable</th><td>1</td></tr>
+<tr><th scope="row">Verified</th><td>0</td></tr>
+<tr><th scope="row">Failed</th><td>1</td></tr>
+<tr><th scope="row">Unresolved</th><td>0</td></tr>
+<tr><th scope="row">Excluded</th><td>0</td></tr>
+<tr><th scope="row">Requirements whose decision tables all have an approved binding</th><td>1 of 1 (100.0%)</td></tr>
+<tr><th scope="row">Requirements whose decision tables all have approved cases</th><td>1 of 1 (100.0%)</td></tr>
+<tr><th scope="row">Requirements with complete, current, passing evidence</th><td>0 of 1 (0.0%)</td></tr>
+<tr><th scope="row">Requirements whose manual checks are current and passed</th><td>0 of 0 (undefined, empty scope)</td></tr>
+<tr><th scope="row">Evidence run</th><td>RUN-aedc0bf8edc1408f, complete, trust local, not isolated, full scope, ended 2026-12-28T13:20:29.114Z, identity aa7288e74a466f70, commit none</td></tr>
+<tr><th scope="row">Values</th><td>Inputs, outcomes and observations are masked</td></tr>
+<tr><th scope="row">Limits</th><td>Verified means that the declared cases passed and the table covers its domain. It does not prove every code path.</td></tr>
+</tbody></table></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Requirements"><table><caption>Requirements</caption><thead><tr><th scope="col">Requirement</th><th scope="col">Revision</th><th scope="col">Priority</th><th scope="col">Text</th><th scope="col">State</th><th scope="col">Reason</th><th scope="col">Next action</th><th scope="col">Source</th></tr></thead><tbody>
+<tr><th scope="row">BR-004</th><td>1</td><td>critical</td><td>Orders above USD 100.00 receive a 10 percent discount.</td><td>FAILED</td><td>The code returned an outcome that the approved rule does not allow.</td><td>Compare the code with the cited rule, then run again.</td><td>BRD.csv line 2, line 3</td></tr>
+</tbody></table></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Criteria"><table><caption>Criteria</caption><thead><tr><th scope="col">Requirement</th><th scope="col">Criterion</th><th scope="col">Kind</th><th scope="col">Text</th><th scope="col">State</th><th scope="col">Cases passed</th><th scope="col">Cases</th><th scope="col">Tests passed</th><th scope="col">Tests</th><th scope="col">Reason</th></tr></thead><tbody>
+<tr><th scope="row">BR-004</th><td>AC-01</td><td>table</td><td></td><td>FAILED</td><td>8</td><td>10</td><td>0</td><td>0</td><td>The code returned an outcome that the approved rule does not allow.</td></tr>
+</tbody></table></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Rules"><table><caption>Rules</caption><thead><tr><th scope="col">Requirement</th><th scope="col">Criterion</th><th scope="col">Rule</th><th scope="col">Condition</th><th scope="col">Expected outcome</th><th scope="col">Source</th></tr></thead><tbody>
+<tr><th scope="row">BR-004</th><td>AC-01</td><td>R-01</td><td>0 &lt;= amount_cents &lt;= 10000</td><td>0</td><td>BRD.csv line 2</td></tr>
+<tr><th scope="row">BR-004</th><td>AC-01</td><td>R-02</td><td>10001 &lt;= amount_cents &lt;= 1000000</td><td>10% of amount_cents, round floor</td><td>BRD.csv line 3</td></tr>
+</tbody></table></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Cases"><table><caption>Cases</caption><thead><tr><th scope="col">Requirement</th><th scope="col">Criterion</th><th scope="col">Rule</th><th scope="col">Source</th><th scope="col">Case</th><th scope="col">Code symbol</th><th scope="col">Input</th><th scope="col">Expected</th><th scope="col">Observed</th><th scope="col">Status</th><th scope="col">Reason code</th><th scope="col">Evidence</th><th scope="col">Run</th><th scope="col">Recorded (UTC)</th></tr></thead><tbody>
+<tr><th scope="row">BR-004</th><td>AC-01</td><td>R-01</td><td>BRD.csv line 2</td><td>C-51ce5dc9b659</td><td>services.discount:calculate_discount</td><td>(masked)</td><td>(masked)</td><td>(masked)</td><td>pass</td><td></td><td>current</td><td>RUN-aedc0bf8edc1408f</td><td>2026-12-28T13:20:29.114Z</td></tr>
+<tr><th scope="row">BR-004</th><td>AC-01</td><td>R-01</td><td>BRD.csv line 2</td><td>C-9d54b4df1af1</td><td>services.discount:calculate_discount</td><td>(masked)</td><td>(masked)</td><td>(masked)</td><td>pass</td><td></td><td>current</td><td>RUN-aedc0bf8edc1408f</td><td>2026-12-28T13:20:29.114Z</td></tr>
+<tr><th scope="row">BR-004</th><td>AC-01</td><td>R-01</td><td>BRD.csv line 2</td><td>C-8469c9746f27</td><td>services.discount:calculate_discount</td><td>(masked)</td><td>(masked)</td><td>(masked)</td><td>pass</td><td></td><td>current</td><td>RUN-aedc0bf8edc1408f</td><td>2026-12-28T13:20:29.114Z</td></tr>
+<tr><th scope="row">BR-004</th><td>AC-01</td><td>R-01</td><td>BRD.csv line 2</td><td>C-2a1cf4b08d88</td><td>services.discount:calculate_discount</td><td>(masked)</td><td>(masked)</td><td>(masked)</td><td>pass</td><td></td><td>current</td><td>RUN-aedc0bf8edc1408f</td><td>2026-12-28T13:20:29.114Z</td></tr>
+<tr><th scope="row">BR-004</th><td>AC-01</td><td>R-01</td><td>BRD.csv line 2</td><td>C-1d41ed63ef38</td><td>services.discount:calculate_discount</td><td>(masked)</td><td>(masked)</td><td>(masked)</td><td>pass</td><td></td><td>current</td><td>RUN-aedc0bf8edc1408f</td><td>2026-12-28T13:20:29.114Z</td></tr>
+<tr><th scope="row">BR-004</th><td>AC-01</td><td>R-02</td><td>BRD.csv line 3</td><td>C-3d77504a2669</td><td>services.discount:calculate_discount</td><td>(masked)</td><td>(masked)</td><td>(masked)</td><td>fail</td><td>VALUE_MISMATCH</td><td>current</td><td>RUN-aedc0bf8edc1408f</td><td>2026-12-28T13:20:29.114Z</td></tr>
+<tr><th scope="row">BR-004</th><td>AC-01</td><td>R-02</td><td>BRD.csv line 3</td><td>C-bab24774ec9c</td><td>services.discount:calculate_discount</td><td>(masked)</td><td>(masked)</td><td>(masked)</td><td>fail</td><td>VALUE_MISMATCH</td><td>current</td><td>RUN-aedc0bf8edc1408f</td><td>2026-12-28T13:20:29.114Z</td></tr>
+<tr><th scope="row">BR-004</th><td>AC-01</td><td>R-02</td><td>BRD.csv line 3</td><td>C-f5b00099191f</td><td>services.discount:calculate_discount</td><td>(masked)</td><td>(masked)</td><td>(masked)</td><td>pass</td><td></td><td>current</td><td>RUN-aedc0bf8edc1408f</td><td>2026-12-28T13:20:29.114Z</td></tr>
+<tr><th scope="row">BR-004</th><td>AC-01</td><td>R-02</td><td>BRD.csv line 3</td><td>C-301a7638219b</td><td>services.discount:calculate_discount</td><td>(masked)</td><td>(masked)</td><td>(masked)</td><td>pass</td><td></td><td>current</td><td>RUN-aedc0bf8edc1408f</td><td>2026-12-28T13:20:29.114Z</td></tr>
+<tr><th scope="row">BR-004</th><td>AC-01</td><td>R-02</td><td>BRD.csv line 3</td><td>C-f12951af16bf</td><td>services.discount:calculate_discount</td><td>(masked)</td><td>(masked)</td><td>(masked)</td><td>pass</td><td></td><td>current</td><td>RUN-aedc0bf8edc1408f</td><td>2026-12-28T13:20:29.114Z</td></tr>
+</tbody></table></div>
+<h2>Tests</h2><p>None.</p>
+<h2>Manual</h2><p>None.</p>
+<h2>Exceptions</h2><p>None.</p>
+</body></html>

@@ -24,6 +24,9 @@ Source of truth: [ReqVerdict-SRS.md](../ReqVerdict-SRS.md). Each milestone is te
 7. **One evaluator** serves the CLI, the RPC server, reports and skills.
 8. **`acceptance` profiles require containment.** Without a container engine the run is refused. It never falls back to the uncontained runner.
 
+9. **AI requests use the Python standard library, not the provider SDKs.** The user confirms the exact bytes and the exact destination. SDKs retry, follow redirects and read proxies and credentials from the environment by default, and they would add dependencies to an offline product. `ai/transport.py` is the only module that opens a connection. The cost is that wire format changes must be tracked by hand in `ai/providers.py`.
+10. **The index caches results by file content** inside one process, so the editor reparses only what changed.
+
 ## Conservative readings of ambiguous requirements
 
 - A redundant row blocks rule approval until it is corrected or consolidated (RU-03).
@@ -51,7 +54,8 @@ extension/      VS Code extension (TypeScript)
 runner-image/   container image for isolated runs
 examples/       synthetic project and workbook
 scripts/        release and qualification scripts
-tests/          one directory per subpackage, plus acceptance/
+tests/          one directory per subpackage
+docs/           user documents, acceptance record and sample report
 ```
 
 Dependencies point downward only: `interfaces` → `reports`, `evidence`, `runner` → `project`, `codemap` → `importers`, `rules` → `core`. A test enforces this.
