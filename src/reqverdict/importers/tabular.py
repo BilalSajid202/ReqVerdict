@@ -40,13 +40,13 @@ class Reject(Exception):
 class ColumnLookup:
     """Resolve a header row to fields: explicit columns first, then a saved mapping, then exact field names."""
 
-    def __init__(self, explicit: dict[str, str], saved: Callable[[str], dict | None]):
+    def __init__(self, explicit: dict[str, str], saved: Callable[[str, str | None], dict | None]):
         unknown = set(explicit) - set(FIELDS)
         if unknown:
             raise Invalid("UNKNOWN_FIELD", f"Unknown column field: {', '.join(sorted(unknown))}.", "Use: " + ", ".join(FIELDS))
         self.explicit, self.saved = explicit, saved
 
-    def resolve(self, header: list[str], given: tuple[str, ...] = ()) -> tuple[dict[str, int], str]:
+    def resolve(self, header: list[str], given: tuple[str, ...] = (), sheet: str | None = None) -> tuple[dict[str, int], str]:
         signature = digest([_clean(h) for h in header])
         names = [h for h in header if h]
         if len({_clean(h) for h in names}) != len(names):
@@ -55,7 +55,7 @@ class ColumnLookup:
         exact = {f: f for f in FIELDS if f in {_field(h) for h in names}}
         by_field = {_field(h): i for i, h in enumerate(header) if h}
         chosen: dict[str, int] = {f: by_field[f] for f in exact}
-        remembered = self.saved(signature) if not self.explicit else None
+        remembered = self.saved(signature, sheet) if not self.explicit else None
         for field, title in (self.explicit or remembered or {}).items():
             if _clean(title) not in positions:
                 raise Invalid("HEADER_UNMAPPED", f"The header has no column named {title!r}.", "Columns found: " + ", ".join(names))

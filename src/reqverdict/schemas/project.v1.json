@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "reqverdict:project:1",
+  "title": "ReqVerdict project files",
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}$"},
+    "criterion": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,63}/[A-Za-z][A-Za-z0-9_.-]{0,63}$"},
+    "symbol": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_][A-Za-z0-9_.]*$", "maxLength": 500}
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "kind"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "kind": {"enum": ["project", "bindings", "exclusions", "columns"]},
+    "project_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "name": {"type": "string", "minLength": 1, "maxLength": 200},
+    "bindings": {
+      "type": "array", "maxItems": 50000,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object", "additionalProperties": false, "required": ["criterion", "symbol"],
+            "properties": {
+              "criterion": {"$ref": "#/$defs/criterion"},
+              "symbol": {"$ref": "#/$defs/symbol"},
+              "args": {"type": "object", "maxProperties": 12, "additionalProperties": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"}}
+            }
+          },
+          {
+            "type": "object", "additionalProperties": false, "required": ["criterion", "node_id"],
+            "properties": {"criterion": {"$ref": "#/$defs/criterion"}, "node_id": {"type": "string", "minLength": 3, "maxLength": 1000}}
+          }
+        ]
+      }
+    },
+    "exclusions": {
+      "type": "array", "maxItems": 25000,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["requirement", "reason"],
+        "properties": {"requirement": {"$ref": "#/$defs/id"}, "reason": {"type": "string", "minLength": 1, "maxLength": 2000}}
+      }
+    },
+    "columns": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maps", "seen"],
+      "properties": {
+        "maps": {"type": "object", "additionalProperties": {"type": "object", "additionalProperties": {"type": "string", "maxLength": 1000}}},
+        "seen": {"type": "object", "additionalProperties": {"type": "string", "maxLength": 64}}
+      }
+    }
+  }
+}

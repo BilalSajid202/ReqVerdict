@@ -25,7 +25,7 @@ def read_source(path: pathlib.Path) -> bytes:
 
 def import_file(path: pathlib.Path, *, name: str, sheets: list[str] | None = None, columns: dict[str, str] | None = None,
                 saved_columns=None) -> Staged:
-    """Parse one file. `name` is the label to record. `saved_columns(signature)` returns a remembered mapping."""
+    """Parse one file. `name` is the label to record. `saved_columns(signature, sheet)` returns a remembered mapping."""
     kind = FORMATS.get(path.suffix.lower())
     if kind is None:
         hint = "Save macro-enabled or legacy workbooks as .xlsx." if path.suffix.lower() in (".xls", ".xlsm", ".xlsb") else \
@@ -37,7 +37,7 @@ def import_file(path: pathlib.Path, *, name: str, sheets: list[str] | None = Non
     staged = Staged(source={
         "file": name, "format": kind, "digest": digest_bytes(data), "imported_utc": iso(), "importer": IMPORTER_VERSION,
     })
-    lookup = tabular.ColumnLookup(columns or {}, saved_columns or (lambda signature: None))
+    lookup = tabular.ColumnLookup(columns or {}, saved_columns or (lambda signature, sheet: None))
     if kind == "xlsx":
         workbook.parse(data, staged, sheets, lookup)
     elif kind == "csv":

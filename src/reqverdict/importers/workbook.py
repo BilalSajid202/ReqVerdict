@@ -125,7 +125,7 @@ def _sheet(sheet, staged: Staged, builder: TableBuilder, lookup: ColumnLookup) -
         where = {"sheet": title, "row": row, "cells": span}
         if columns is None:
             header = [str(c.value).strip() if c.value is not None else "" for c in cells]
-            columns, signature = lookup.resolve(header)
+            columns, signature = lookup.resolve(header, sheet=title)
             staged.columns.append({"signature": signature, "sheet": title, "header": header,
                                    "map": {f: header[i] for f, i in columns.items()}})
             for field, index in columns.items():

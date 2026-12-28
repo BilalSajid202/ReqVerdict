@@ -54,3 +54,59 @@ def requirement(*criteria, rid="BR-1", text="A rule.", priority="high"):
 
 def codes(findings, severity="blocking"):
     return [f["code"] for f in findings if f["severity"] == severity]
+
+
+class Answers:
+    """Scripted reviewer. '@' stands for the exact confirmation phrase that the prompt asks for."""
+
+    def __init__(self, *answers, interactive=True, environment=None):
+        import re
+
+        from reqverdict.core.interaction import Interaction
+        self.screen, self.left = [], list(answers)
+
+        def ask(prompt):
+            self.screen.append(prompt)
+            if not self.left:
+                raise EOFError
+            answer = self.left.pop(0)
+            return re.search(r"'(approve \w+)'", prompt).group(1) if answer == "@" else answer
+        self.ui = Interaction(ask, self.screen.append, lambda: interactive, environment or {})
+
+    @property
+    def text(self):
+        return "\n".join(self.screen)
+
+
+def ba(final="@"):
+    return Answers("Ana", "business-analyst", "matches the BRD", final)
+
+
+def qa(final="@"):
+    return Answers("Quinn", "qa-reviewer", "cases look right", final)
+
+
+def make_project(root, source="BRD.csv", sheets=None):
+    import shutil
+
+    from reqverdict.project.draft import Project
+    shutil.copytree(EXAMPLE, root, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", ".reqverdict", "reports"))
+    project = Project.create(root, Project.plan(root))
+    if source:
+        bring(project, root / source, sheets=sheets)
+    return project
+
+
+def bring(project, path, *, sheets=None, replaces=None, allow_rejected=False, columns=None):
+    draft = project.draft()
+    staged = import_file(path, name=path.name, sheets=sheets, columns=columns, saved_columns=draft.saved_columns(path.name))
+    plan = draft.stage(staged, replaces=replaces)
+    with project.store() as store:
+        draft.apply(staged, plan, store.baseline(), allow_rejected=allow_rejected)
+    return staged
+
+
+def approve(project):
+    from reqverdict.project import approvals
+    approvals.approve_rules(project, ba().ui)
+    return approvals.approve_plan(project, qa().ui)["baseline"]
