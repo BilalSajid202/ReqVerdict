@@ -24,6 +24,8 @@ export class Controller implements vscode.Disposable {
   running?: { token: string; done: number; total: number; phase: string };
   readonly core: Core;
   private finish?: (end: RunEnd) => void;
+  /** Receives the outcome of the one AI request in progress. */
+  answered?: (params: any) => void;
   private idle: Promise<unknown> = Promise.resolve();
   private lastRun?: { profile: string; select: string[] };
   private timer?: NodeJS.Timeout;
@@ -33,6 +35,8 @@ export class Controller implements vscode.Disposable {
 
   constructor(private readonly context: vscode.ExtensionContext) {
     this.core = new Core(context.globalStorageUri.fsPath, (method, params) => this.event(method, params), reason => {
+      this.answered?.({ error: { code: 'CORE_STOPPED', message: reason, action: 'The request may still be charged. It is not repeated.' } });
+      this.answered = undefined;
       this.finish?.({ error: { code: 'CORE_STOPPED', message: reason, action: 'Run "ReqVerdict: Restart Core".' } });
       this.historical = true;
       this.set('stopped', reason);
@@ -180,6 +184,9 @@ export class Controller implements vscode.Disposable {
       this.changed.fire();
     } else if (method === 'run.finished') {
       this.finish?.(params);
+    } else if (method === 'ai.finished') {
+      this.answered?.(params);
+      this.answered = undefined;
     }
   }
 

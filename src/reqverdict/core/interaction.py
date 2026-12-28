@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import getpass
 import os
 import sys
 from typing import Callable
@@ -37,6 +38,13 @@ class Interaction:
     def ask(self, prompt: str) -> str:
         try:
             return self._ask(prompt).strip()
+        except (EOFError, KeyboardInterrupt):
+            raise Cancelled() from None
+
+    def ask_secret(self, prompt: str) -> str:
+        """Hidden input. The value is used for one operation and never shown, logged or stored."""
+        try:
+            return (self._ask if self._ask is not input else getpass.getpass)(prompt).strip()
         except (EOFError, KeyboardInterrupt):
             raise Cancelled() from None
 

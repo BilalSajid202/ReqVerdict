@@ -22,6 +22,8 @@ from ..importers import import_file, read_source
 from ..project.draft import Project, diff
 from ..reports.export import export
 from ..rules import analysis, cases, model
+from ..ai import assist
+from ..ai import settings as ai_settings
 from ..codemap import bindings as binding_rules
 from ..runner import execute, profiles
 
@@ -64,11 +66,15 @@ class Server:
         self._runs: dict[str, threading.Event] = {}
         self._staged: dict[str, tuple] = {}
         self._run_thread: threading.Thread | None = None
+        self._prepared: Any = None
+        self._answer: tuple[str, dict] | None = None
+        self._ai_cancel: threading.Event | None = None
         self.methods: dict[str, Callable[[Any], Any]] = {
             "initialize": self.initialize, "project.open": self.project_open, "project.state": self.state, "rules.analyze": self.analyze,
             "import.preview": self.import_preview, "import.apply": self.import_apply, "mapping.suggest": self.mapping_suggest, "mapping.set": self.mapping_set,
             "cases.preview": self.cases_preview, "run.start": self.run_start, "run.cancel": self.run_cancel, "evidence.verify": self.verify,
-            "report.export": self.report, "source.preview": self.source_preview, "shutdown": self.shutdown,
+            "report.export": self.report, "ai.status": self.ai_status, "ai.configure": self.ai_configure,
+            "ai.remove": self.ai_remove, "ai.prepare": self.ai_prepare, "ai.send": self.ai_send, "ai.cancel": self.ai_cancel, "ai.accept": self.ai_accept, "source.preview": self.source_preview, "shutdown": self.shutdown,
         }
 
     # Transport ---------------------------------------------------------------------------------------------------------
@@ -95,6 +101,8 @@ class Server:
                 continue
             if line.strip() and self.handle(line) is False:
                 break
+        if self._ai_cancel:
+            self._ai_cancel.set()
         for event in list(self._runs.values()):  # The editor closed. Stop our own children before leaving.
             event.set()
         if self._run_thread:
@@ -183,7 +191,7 @@ class Server:
         nodes = {n: {"path": e["path"], "line": e["line"]} for n, e in index["tests"].items() if any(t == n or t.startswith(n + "[") for t in tests)}
         fixed = {"exit_code": exit_code(evaluation), "analysis": found,
                 "profiles": {n: {"runner": p["runner"]} for n, p in listed.items()}, "symbols": {s: symbols[s] for s in used if s in symbols}, "tests": nodes,
-                "problems": draft.bindings()["problems"], "unresolved": len(draft.data["requirements"]["unresolved"]), "network": "off",
+                "problems": draft.bindings()["problems"], "unresolved": len(draft.data["requirements"]["unresolved"]), "network": ai_settings.network_mode(),
                 "draft": [{"id": r["id"], "text": r["text"][:300], "source": r["source"], "criteria": [model.key_of(r, c) for c in r["criteria"] if c["kind"] == "table"]}
                           for r in draft.requirements]}
         return _fit(evaluation, fixed)
@@ -309,6 +317,73 @@ class Server:
         with project.store() as store:
             evaluation = evaluate(project, store, release=True)
         return export(project, evaluation, given["format"], path, replace=given.get("replace", False))
+
+    # Optional assistance. The editor shows the preview, asks the user, and passes the key for one request only. ---------------
+
+    def ai_status(self, params: Any) -> dict:
+        _params(params, {})
+        now = ai_settings.load()
+        return {"network": ai_settings.network_mode(), "profiles": now["profiles"], "limits": now["limits"], "actions": assist.ACTIONS}
+
+    def ai_configure(self, params: Any) -> dict:
+        given = _params(params, {"name": str, "provider": str, "model": str}, {"endpoint": str, "effort": str})
+        ai_settings.configure(given["name"], {k: given[k] for k in ("provider", "model", "endpoint", "effort") if given.get(k)}, {})
+        return self.ai_status({})
+
+    def ai_remove(self, params: Any) -> dict:
+        ai_settings.remove(_params(params, {"name": str})["name"])
+        return self.ai_status({})
+
+    def ai_prepare(self, params: Any) -> dict:
+        given = _params(params, {"action": str, "profile": str}, {"target": str, "include_code": bool})
+        if given["action"] == "test-connection":
+            self._prepared = assist.prepare_test(given["profile"])
+        else:
+            project = self.opened()
+            with project.store() as store:
+                evaluation = evaluate(project, store) if given["action"] == "explain-finding" else None
+            self._prepared = assist.prepare(project, given["action"], given.get("target", ""), given["profile"], evaluation=evaluation, include_code=given.get("include_code", False))
+        return self._prepared.preview()
+
+    def ai_send(self, params: Any) -> dict:
+        given = _params(params, {"token": str}, {"key": str})
+        prepared, self._prepared = self._prepared, None  # One confirmation allows one request.
+        if prepared is None:
+            raise Invalid("NOT_CONFIRMED", "There is no prepared request.", "Prepare it again.")
+        if self._ai_cancel:
+            raise Invalid("AI_BUSY", "Another AI request is in progress.", "Wait for it, or cancel it.")
+        cancel = self._ai_cancel = threading.Event()
+        project = self.project
+
+        def work() -> None:
+            try:
+                result = assist.send(prepared, given["token"], given.pop("key", None), cancel)
+                offered = assist.choices(project, result) if project and "answer" in result and prepared.action != "explain-finding" else []
+                self._answer = (prepared.token, result)
+                outcome = {"result": result, "choices": [{k: c[k] for k in ("change", "problem")} for c in offered]}
+            except RVError as exc:
+                outcome = {"error": exc.as_dict()}
+            except Exception as exc:
+                outcome = {"error": {"code": "INTERNAL_ERROR", "message": f"Unexpected {type(exc).__name__}.", "action": "Your draft and evidence are unchanged."}}
+            self._ai_cancel = None
+            self.send({"method": "ai.finished", "params": {"token": prepared.token, **outcome}})
+        threading.Thread(target=work, daemon=True).start()
+        return {"sending": True}
+
+    def ai_cancel(self, params: Any) -> dict:
+        _params(params, {})
+        if self._ai_cancel:
+            self._ai_cancel.set()
+        return {"cancelling": self._ai_cancel is not None}
+
+    def ai_accept(self, params: Any) -> dict:
+        given = _params(params, {"token": str, "numbers": list})
+        if self._answer is None or self._answer[0] != given["token"]:
+            raise Invalid("PREVIEW_EXPIRED", "This suggestion is no longer current.", "Ask for it again.")
+        numbers = [int(n) if n.isdecimal() else 0 for n in given["numbers"]]
+        accepted = assist.accept(self.opened(), self._answer[1], numbers)
+        self._answer = None
+        return {"accepted": accepted}
 
     def source_preview(self, params: Any) -> dict:
         """Read-only worksheet rows around one source row (VS-05)."""

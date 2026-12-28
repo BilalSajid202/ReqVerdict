@@ -128,6 +128,51 @@ async function trusted(x) {
   note('approval happens only in a terminal');
 }
 
+/** A fake model server on loopback stands in for a provider. */
+async function assistance(x) {
+  const http = require('node:http');
+  const seen = [];
+  const server = http.createServer((request, response) => {
+    const parts = [];
+    request.on('data', p => parts.push(p)).on('end', () => {
+      seen.push(Buffer.concat(parts).toString());
+      response.end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ examples: [{ input: { amount_cents: 777 }, reason: 'middle' }] }) } }] }));
+    });
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  let asked = answer({});
+  await run('aiAssist');
+  assert.match(asked.at(-1).first, /AI is off/);
+  const inputs = ['box', 'some-model', `http://127.0.0.1:${server.address().port}/v1/chat/completions`];
+  answer({ showQuickPick: items => items.find(i => i.label === 'local'), showInputBox: () => inputs.shift(), showWarningMessage: 'Save' });
+  await run('aiConfigure');
+  const pick = items => items.find(i => ['suggest-examples', 'BR-004/AC-01', 'box'].includes(i.label)) ?? items;
+  asked = answer({ showQuickPick: pick });
+  await run('aiAssist'); // The confirmation is dismissed.
+  assert.equal(seen.length, 0);
+  asked = answer({ showQuickPick: pick, showWarningMessage: 'Send' });
+  await run('aiAssist');
+  assert.equal(seen.length, 1);
+  assert.match(asked.find(a => a.name === 'showWarningMessage').rest[0].detail, /some-model[^]*127\.0\.0\.1[^]*text of one requirement/);
+  assert.match(x.commands.documents.get('/ai-request.txt'), /amount_cents/);
+  assert.equal(x.controller.state.draft.length, 1);
+  assert.match(fs.readFileSync(file('alpha', '.reqverdict/requirements.json').fsPath, 'utf8'), /"AI-01"/);
+  asked = answer({ showQuickPick: items => items.find(i => i.label === 'openai'), showInputBox: options => options.title.includes('name') ? 'oa' : 'm', showWarningMessage: 'Save' });
+  await run('aiConfigure');
+  const oa = items => items.find(i => i.label === 'oa') ?? items[0];
+  answer({ showQuickPick: oa, showInputBox: options => { assert.equal(options.password, true); return 'sk-synthetic-key'; } });
+  await run('aiSetKey');
+  assert.equal(await x.context.secrets.get('ai:openai:oa'), 'sk-synthetic-key');
+  answer({ showQuickPick: oa, showWarningMessage: 'Delete' });
+  await run('aiDeleteKey');
+  assert.equal(await x.context.secrets.get('ai:openai:oa'), undefined);
+  asked = answer({ showQuickPick: oa, showWarningMessage: 'Send' });
+  await run('aiTest');
+  assert.match(asked.at(-1).first, /No key is stored/);
+  server.close();
+  note('optional AI: off by default, previewed, accepted by choice, keys in secret storage');
+}
+
 async function editing(x) {
   const c = x.controller;
   await x.opened;
@@ -172,10 +217,13 @@ async function editing(x) {
   await run('toggleRerun');
   note(`automatic rerun is opt-in, and an obsolete run was replaced in ${took} ms`);
 
+  await assistance(x);
+  assert.equal(c.state.evaluation.verdict, 'INCOMPLETE'); // The accepted example needs the normal approvals.
+
   c.core.child.kill();
   await until(() => c.status === 'stopped', 'the stop');
-  assert.ok(c.historical && c.state.evaluation.verdict === 'PASSED');
-  assert.match(text(x.views.roots.readiness), /Verdict \| PASSED, historical/);
+  assert.ok(c.historical && c.state.evaluation.verdict === 'INCOMPLETE');
+  assert.match(text(x.views.roots.readiness), /Verdict \| INCOMPLETE, historical/);
   asked = answer({});
   await run('verify');
   assert.equal(x.Core.launches, launches + 1); // Verify restarted the core on the user's request only.

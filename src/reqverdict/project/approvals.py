@@ -93,6 +93,8 @@ def approve_rules(project: Project, ui: Interaction) -> dict:
                 ui.show(f"{name.capitalize()}: {', '.join(review['changes'][name])}")
         for item in review["exclusions"]:
             ui.show(f"Excluded: {item['requirement']} ({item['reason']})")
+        for item in project.draft().data["suggestions"]["suggestions"][-_SHOWN:]:
+            ui.show(f"Accepted from {item['provider']} {item['model']} on {item['utc']}: {item['change']}")
         if review["unresolved"]:
             ui.show(f"\n{len(review['unresolved'])} passages were not read as rules and stay unapproved:")
             for item in review["unresolved"][:_SHOWN]:

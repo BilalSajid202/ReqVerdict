@@ -187,6 +187,48 @@
         "command": "reqverdict.openHelp",
         "title": "Open Instructions",
         "category": "ReqVerdict"
+      },
+      {
+        "command": "reqverdict.aiConfigure",
+        "title": "AI: Configure Profile",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.aiSetKey",
+        "title": "AI: Set Key",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.aiReplaceKey",
+        "title": "AI: Replace Key",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.aiDeleteKey",
+        "title": "AI: Delete Key",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.aiTest",
+        "title": "AI: Test Connection",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.aiAssist",
+        "title": "AI: Ask for a Suggestion",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "reqverdict.aiCancel",
+        "title": "AI: Cancel Request",
+        "category": "ReqVerdict",
+        "enablement": "isWorkspaceTrusted"
       }
     ],
     "viewsContainers": {

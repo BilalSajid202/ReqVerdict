@@ -13,11 +13,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<unknow
   const navigation = new Navigation(c);
   const views = new Views(c);
   const problems = new Problems(c);
-  const commands = new Commands(c, navigation, context.extensionUri);
+  const commands = new Commands(c, navigation, context.extensionUri, context.secrets);
   context.subscriptions.push(c, navigation, views, problems, commands);
   const opened = c.open();
   // The tests need the parts. Other extensions get nothing.
-  if (context.extensionMode === vscode.ExtensionMode.Test) { return { controller: c, views, navigation, problems, commands, Core, opened }; }
+  if (context.extensionMode === vscode.ExtensionMode.Test) { return { controller: c, views, navigation, problems, commands, Core, opened, context }; }
   return undefined;
 }
 

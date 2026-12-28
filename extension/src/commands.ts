@@ -1,6 +1,7 @@
 /** Command palette actions. Every write shows its destination first. Approvals open a terminal and nothing else (VS-03). */
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { Assistance } from './ai';
 import { Controller, RunEnd } from './controller';
 import { CoreError } from './core';
 import { Navigation } from './navigation';
@@ -20,7 +21,8 @@ export class Commands implements vscode.Disposable, vscode.TextDocumentContentPr
   readonly testing: Testing;
   private terminals = new Set<vscode.Terminal>();
 
-  constructor(private readonly c: Controller, private readonly navigation: Navigation, private readonly extension: vscode.Uri) {
+  constructor(private readonly c: Controller, private readonly navigation: Navigation, private readonly extension: vscode.Uri, secrets: vscode.SecretStorage) {
+    const ai = new Assistance(c, secrets, (name, text) => this.page(name, text));
     this.testing = new Testing(c, select => this.execute(select));
     this.disposables.push(this.changed, this.testing, vscode.workspace.registerTextDocumentContentProvider(PREVIEW, this),
       vscode.window.onDidCloseTerminal(t => { if (this.terminals.delete(t)) { this.closed(t); } }));
@@ -31,6 +33,8 @@ export class Commands implements vscode.Disposable, vscode.TextDocumentContentPr
       reviewProfile: () => this.reviewProfile(), runSelected: (n?: Node) => this.runSelected(n?.target), runAll: () => this.runTests([]), cancelRun: () => c.cancel(),
       toggleRerun: () => this.toggleRerun(), integrity: () => this.integrity(), verify: () => this.verify(false), releaseCheck: () => this.verify(true),
       export: (kind?: unknown) => this.export(typeof kind === 'string' ? kind : undefined),
+      aiConfigure: () => ai.configure(), aiSetKey: () => ai.setKey(false), aiReplaceKey: () => ai.setKey(true), aiDeleteKey: () => ai.deleteKey(), aiTest: () => ai.test(),
+      aiAssist: () => ai.assist(), aiCancel: () => ai.cancel(),
       openSource: (n?: Node) => this.withTarget(n, t => navigation.source(t)), openCode: (n?: Node) => this.withTarget(n, t => navigation.code(t)),
     };
     for (const [name, action] of Object.entries(all)) {
@@ -55,7 +59,7 @@ export class Commands implements vscode.Disposable, vscode.TextDocumentContentPr
   private async report(error: unknown): Promise<void> {
     const code = error instanceof CoreError ? error.code : '';
     const next: Record<string, [string, string]> = {
-      CORE_STOPPED: ['Restart Core', 'reqverdict.restartCore'], PROFILE_NOT_REVIEWED: ['Review Profile', 'reqverdict.reviewProfile'],
+      KEY_MISSING: ['Set Key', 'reqverdict.aiSetKey'], AI_OFF: ['Configure', 'reqverdict.aiConfigure'], CORE_STOPPED: ['Restart Core', 'reqverdict.restartCore'], PROFILE_NOT_REVIEWED: ['Review Profile', 'reqverdict.reviewProfile'],
       RULES_NOT_APPROVED: ['Approve Rules', 'reqverdict.approveRules'], NO_BASELINE: ['Approve Plan', 'reqverdict.approveBaseline'],
     };
     const [label, command] = next[code] ?? [];

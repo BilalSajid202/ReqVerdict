@@ -480,6 +480,123 @@ def cmd_diagnostics(ctx: Context):
     return EXIT_OK, bundle
 
 
+def cmd_skills(ctx: Context):
+    from ..skills import install as skills
+    o = ctx.options
+    project = ctx.project()
+    planned = skills.plan(project, [o.host] if o.host else list(skills.HOSTS))
+    for f in planned["files"]:
+        ctx.say(f"{f['state']}: {f['path']}")
+        if f["diff"]:
+            ctx.say(f["diff"])
+    if planned["problem"]:
+        ctx.say(f"WARNING {planned['problem']}")
+    result = {"files": [{k: f[k] for k in ("path", "state")} for f in planned["files"]], "problem": planned["problem"], "written": []}
+    if o.preview or all(f["state"] == "same" for f in planned["files"]):
+        ctx.say("Nothing was written.")
+        return EXIT_OK, result
+    if any(f["state"] == "modified" for f in planned["files"]) and not o.force:
+        skills.install(project, planned, force=False)
+    if not ctx.confirmed(f"Copy these files into {project.root}?"):
+        return EXIT_INCOMPLETE, result
+    result["written"] = skills.install(project, planned, force=o.force)
+    ctx.say(f"Wrote {len(result['written'])} files. A skill grants no permission and changes no agent settings.")
+    return EXIT_OK, result
+
+
+def cmd_ai(ctx: Context):
+    from ..ai import assist, ledger, settings
+    o = ctx.options
+    if o.action == "status":
+        now = settings.load()
+        ctx.say(f"Network mode: {settings.network_mode()}")
+        for name, p in now["profiles"].items():
+            ctx.say(f"  {name}: {p['provider']} {p['model']}")
+        ctx.say(f"Limits: {json.dumps(now['limits'])}")
+        return EXIT_OK, {"network": settings.network_mode(), **now}
+    if o.action == "usage":
+        rows = ledger.entries()
+        for r in rows:
+            ctx.say(f"{r['utc']} {r['adapter']} {r['model']} {r['action']} {r['outcome']} in {r['input_tokens'] if r['input_tokens'] is not None else 'unknown'} "
+                    f"out {r['output_tokens'] if r['output_tokens'] is not None else 'unknown'}")
+        ctx.say(f"{len(rows)} requests in the last {ledger.RETENTION_DAYS} days. No prompts or answers are kept.")
+        return EXIT_OK, {"usage": rows}
+    ctx.ui.require_human("AI setup and use")
+    if not o.name:
+        raise Invalid("INVALID_COMMAND", f"'ai {o.action}' needs a name.", "Run 'reqverdict ai --help'.")
+    if o.action == "remove":
+        settings.remove(o.name)
+        ctx.say(f"Removed the AI profile {o.name}.")
+        return EXIT_OK, {"removed": o.name}
+    if o.action == "configure":
+        if not o.provider or not o.model:
+            raise Invalid("INVALID_COMMAND", "Choose --provider and --model yourself. There is no default.")
+        values = {k: v for k, v in (("provider", o.provider), ("model", o.model), ("endpoint", o.endpoint), ("effort", o.effort)) if v}
+        if (o.input_price is None) != (o.output_price is None):
+            raise Invalid("INVALID_COMMAND", "Give both --input-price and --output-price.")
+        if o.input_price is not None:
+            values["pricing"] = {"input_per_million": o.input_price, "output_per_million": o.output_price}
+        limits = {k: v for k, v in (("daily_requests", o.daily_requests), ("daily_cost", o.daily_cost), ("input_tokens", o.max_input), ("output_tokens", o.max_output),
+                                    ("timeout_seconds", o.timeout)) if v is not None}
+        ctx.say(f"AI profile {o.name}: {json.dumps(values)}\nLimits: {json.dumps(settings.load()['limits'] | limits)}")
+        ctx.say("Requests leave this computer only after you confirm each one. Your provider account is charged." if o.provider != "local" else
+                "Requests go to a server on this computer. ReqVerdict cannot check whether that server uses the network. Deny its external traffic yourself.")
+        if not ctx.ui.confirm("Save this profile?"):
+            return EXIT_INCOMPLETE, {"saved": False}
+        settings.configure(o.name, values, limits)
+        return EXIT_OK, {"saved": True}
+    if o.action == "test":
+        prepared = assist.prepare_test(o.name)
+        project = None
+    else:
+        if not o.profile:
+            raise Invalid("INVALID_COMMAND", f"'ai {o.action}' needs --profile.", "Example: reqverdict ai suggest-examples BR-004/AC-01 --profile work")
+        project = ctx.project()
+        evaluation = None
+        if o.action == "explain-finding":
+            with project.store() as store:
+                evaluation = evaluate(project, store)
+        prepared = assist.prepare(project, o.action, o.name, o.profile, evaluation=evaluation, include_code=o.include_code)
+    shown = prepared.preview()
+    ctx.ui.show(f"Provider: {shown['provider']}\nModel: {shown['model']}\nDestination: {shown['destination']}\nHeaders, without authentication: {json.dumps(shown['headers'])}\n"
+                f"Data categories: {', '.join(shown['data_categories'])}\nPayload:\n{shown['payload'] or '(empty)'}\n\nSize: {shown['input_bytes']} bytes, at most about "
+                f"{shown['input_tokens_estimate']} input tokens. Maximum output: {shown['max_output_tokens']} tokens."
+                + (f" Estimated maximum cost: {shown['cost_estimate']}." if shown["cost_estimate"] is not None else "") + f"\n{shown['note']}")
+    if not ctx.ui.confirm("Send exactly this request?"):
+        raise Cancelled("Nothing was sent.")
+    key = None if shown["provider"] == "local" else ctx.ui.ask_secret(f"API key for {shown['provider']} (hidden, used once, not stored): ")
+    cancel = threading.Event()
+    previous = signal.signal(signal.SIGINT, lambda *_: cancel.set())
+    try:
+        result = assist.send(prepared, shown["token"], key, cancel)
+    finally:
+        del key
+        signal.signal(signal.SIGINT, previous)
+    if project is None:
+        ctx.say(result["message"])
+        return EXIT_OK, result
+    origin = result["provenance"]
+    ctx.say(f"Suggestion from {origin['provider']} {origin['model']}. It is not verified and has no authority.")
+    if o.action == "explain-finding":
+        ctx.say(result["answer"]["explanation"])
+        for check in result["answer"]["checks"]:
+            ctx.say(f"  check: {check}")
+        return EXIT_OK, result
+    offered = assist.choices(project, result)
+    for number, c in enumerate(offered, 1):
+        ctx.say(f"{number}. {c['change']}{'  UNUSABLE: ' + c['problem'] if c['problem'] else ''}")
+    picked = ctx.ui.ask("Numbers to add to the draft, separated by commas (empty for none): ") if any(not c["problem"] for c in offered) else ""
+    accepted = []
+    if picked:
+        try:
+            numbers = [int(n) for n in picked.split(",")]
+        except ValueError:
+            raise Invalid("INVALID_CHOICE", "Enter numbers separated by commas.") from None
+        accepted = assist.accept(project, result, numbers)
+        ctx.say(f"Added {len(accepted)} to the draft. They need the normal approvals. A new import of the same document replaces them.")
+    return EXIT_OK, result | {"accepted": accepted}
+
+
 def cmd_rpc(ctx: Context):
     from . import rpc  # Only the editor needs it.
     return rpc.serve(), {}
@@ -573,6 +690,27 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("file", nargs="?")
     p.add_argument("--preview", action="store_true", help="list what purge would remove")
     add("diagnostics", cmd_diagnostics, "Show a diagnostic bundle without project content.")
+    p = add("skills", cmd_skills, "Install the Claude Code and Codex skills in this project.", writes=True)
+    p.add_argument("action", choices=("install",))
+    p.add_argument("--host", choices=("claude", "codex"))
+    p.add_argument("--preview", action="store_true")
+    p.add_argument("--force", action="store_true", help="replace modified skill files")
+    p = add("ai", cmd_ai, "Optional AI assistance. It is off until you configure a profile, and each request is previewed.")
+    p.add_argument("action", choices=("status", "configure", "remove", "test", "usage", "draft-criteria", "suggest-mapping", "suggest-examples", "explain-finding"))
+    p.add_argument("name", nargs="?", metavar="NAME", help="AI profile, or the requirement or criterion for an assisted action")
+    p.add_argument("--profile", help="AI profile for an assisted action")
+    p.add_argument("--include-code", action="store_true", help="add the source code of the bound functions to explain-finding")
+    p.add_argument("--provider", choices=("openai", "anthropic", "local"))
+    p.add_argument("--model")
+    p.add_argument("--endpoint", help="loopback address of a local model server")
+    p.add_argument("--effort", choices=("low", "medium", "high"))
+    p.add_argument("--daily-requests", type=int)
+    p.add_argument("--daily-cost", type=float)
+    p.add_argument("--input-price", type=float, help="price of one million input tokens")
+    p.add_argument("--output-price", type=float, help="price of one million output tokens")
+    p.add_argument("--max-input", type=int)
+    p.add_argument("--max-output", type=int)
+    p.add_argument("--timeout", type=int)
     add("rpc", cmd_rpc, "Serve JSON-RPC 2.0 on standard input and output for an editor.")
     return parser
 

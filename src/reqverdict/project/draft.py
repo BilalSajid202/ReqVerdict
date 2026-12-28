@@ -23,6 +23,7 @@ _EMPTY = {
     "bindings": {"schema_version": 1, "kind": "bindings", "bindings": []},
     "exclusions": {"schema_version": 1, "kind": "exclusions", "exclusions": []},
     "columns": {"schema_version": 1, "kind": "columns", "columns": {"maps": {}, "seen": {}}},
+    "suggestions": {"schema_version": 1, "kind": "suggestions", "suggestions": []},
     "policy": policies.DEFAULT,
 }
 
@@ -82,7 +83,7 @@ class Project:
         if name == "requirements":
             return _check_requirements(value)
         schema.check(value, "project.v1", f"{FOLDER}/{name}.json")
-        wanted = {"project": ("project_id", "name"), "bindings": ("bindings",), "exclusions": ("exclusions",), "columns": ("columns",)}[name]
+        wanted = {"project": ("project_id", "name"), "bindings": ("bindings",), "exclusions": ("exclusions",), "columns": ("columns",), "suggestions": ("suggestions",)}[name]
         if value["kind"] != name or any(k not in value for k in wanted):
             raise Invalid("SCHEMA_VIOLATION", f"{FOLDER}/{name}.json has the wrong kind or lacks a field.", "Restore the file from version control.")
         return value
