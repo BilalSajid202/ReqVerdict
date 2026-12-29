@@ -22,7 +22,7 @@ import time
 HOOK = """import os, sys
 def _hook(event, args):
     if event in ("socket.connect", "socket.getaddrinfo", "socket.gethostbyname", "socket.sendto"):
-        with open(os.environ.get("RV_AUDIT", "/work/network.log"), "a") as f:
+        with open(@LOG@, "a") as f:
             f.write(event + " " + repr(args[-1]) + "\\n")
 sys.addaudithook(_hook)
 """
@@ -62,7 +62,7 @@ def main() -> int:
     sh(sys.executable, "-m", "venv", str(work / "venv"))
     sh(f"{work}/venv/bin/python", "-m", "pip", "install", "-q", "--no-index", "--find-links", str(bundle / "wheels"), "--require-hashes", "-r", str(bundle / "requirements.lock"))
     site = pathlib.Path(sh(f"{work}/venv/bin/python", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))").strip())
-    (site / "sitecustomize.py").write_text(HOOK)
+    (site / "sitecustomize.py").write_text(HOOK.replace("@LOG@", repr(str(log))))
     sh(f"{work}/venv/bin/python", "-c", "import socket\ntry: socket.create_connection(('192.0.2.1', 9), 1)\nexcept OSError: pass")
     assert log.read_text().count("socket.connect") == 1  # The hook works.
     log.unlink()

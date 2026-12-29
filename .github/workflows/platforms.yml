@@ -1,0 +1,90 @@
+# Platform qualification (NF-04, VS-01): the complete suite and the editor windows on every supported system.
+name: Platforms
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: platforms-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  suite:
+    name: Suite ${{ matrix.os }} Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04, windows-2025]
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install --disable-pip-version-check -q -e ".[dev]"
+      - name: Build the runner image on the native Linux host
+        if: runner.os == 'Linux'
+        run: docker build -q --build-arg PYTHON=3.12 -t reqverdict-runner:3.12 runner-image
+      - run: python scripts/ci_report.py python -m pytest -q -n 3
+      - name: Install the bundle and run the approved scenario
+        if: runner.os == 'macOS'
+        run: |
+          (cd extension && npm ci --ignore-scripts --no-audit --no-fund)
+          python scripts/build_release.py
+          mkdir "$RUNNER_TEMP/offline"
+          python scripts/ci_report.py python scripts/offline_scenario.py dist/reqverdict-*/ "$RUNNER_TEMP/offline"
+
+  editor:
+    name: Editor ${{ matrix.os }} VS Code ${{ matrix.code }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-24.04, windows-2025]
+        code: ["1.150.0", "1.151.1"]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Install ReqVerdict and build the extension
+        run: |
+          python -m venv .venv
+          if [ "$RUNNER_OS" = Windows ]; then bin=.venv/Scripts; else bin=.venv/bin; fi
+          $bin/python -m pip install --disable-pip-version-check -q -e .
+          cd extension && npm ci --ignore-scripts --no-audit --no-fund && npm run build
+      - name: Get VS Code ${{ matrix.code }}
+        run: |
+          case "$RUNNER_OS" in macOS) p=darwin-arm64;; Linux) p=linux-x64;; Windows) p=win32-x64-archive;; esac
+          mkdir "$RUNNER_TEMP/code" && cd "$RUNNER_TEMP/code"
+          curl -fsSL --retry 3 -o code.bin "https://update.code.visualstudio.com/${{ matrix.code }}/$p/stable"
+          case "$RUNNER_OS" in
+            Linux) tar xzf code.bin; echo "CODE_PATH=$PWD/VSCode-linux-x64/code" >> "$GITHUB_ENV";;
+            macOS) unzip -q code.bin; echo "CODE_PATH=$(ls -d "$PWD"/Visual*.app/Contents/MacOS/*| head -1)" >> "$GITHUB_ENV";;
+            Windows) 7z x -bd -y code.bin > /dev/null; echo "CODE_PATH=$(cygpath -m "$PWD")/Code.exe" >> "$GITHUB_ENV";;
+          esac
+      - name: Run the editor scenarios in real windows
+        run: |
+          python scripts/ci_report.py ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node extension/test/run.js
