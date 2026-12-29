@@ -67,7 +67,18 @@ async function trusted(x) {
   assert.ok(flat(Object.values(x.views.roots).flat()).every(n => n.accessibilityInformation.label.length > 0));
   note('diagnostics and text labels');
 
-  const node = flat(x.views.roots.evidence).find(n => String(n.description).includes('10001'));
+  const cases = flat(x.views.roots.evidence).filter(n => /, C-/.test(n.description));
+  assert.deepEqual(cases.slice(0, 3).map(n => n.description.split(',')[0]), ['fail', 'fail', 'pass']); // Failures come first.
+  const node = cases.find(n => n.label === 'amount_cents 10001');
+  // A click and Enter run exactly the command and arguments that the item carries.
+  const click = n => vscode.commands.executeCommand(n.command.command, ...n.command.arguments);
+  asked = answer({});
+  await click(flat(x.views.roots.requirements).find(n => n.label === 'R-02'));
+  assert.match(x.navigation.html, /R-02/);
+  await click(node);
+  assert.ok(vscode.window.activeTextEditor.document.uri.fsPath.endsWith('discount.py'));
+  for (const n of flat(Object.values(x.views.roots).flat()).filter(n => n.command && n.command.command !== 'reqverdict.export')) { await click(n); }
+  assert.deepEqual(asked, []);
   await run('openSource', node);
   assert.match(x.navigation.html, /Discounts!A3:K3/);
   assert.match(x.navigation.html, /3 \(cited row\)/);

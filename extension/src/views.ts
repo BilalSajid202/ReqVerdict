@@ -26,8 +26,9 @@ export class Node extends vscode.TreeItem {
     return this;
   }
 
+  /** A click or Enter passes only these arguments, so the target set by `with` goes along unless others are given. */
   runs(command: string, ...args: unknown[]): this {
-    this.command = { command, title: String(this.label), arguments: args };
+    this.command = { command, title: String(this.label), arguments: args.length ? args : [{ target: this.target }] };
     return this;
   }
 }
@@ -84,7 +85,8 @@ export function build(c: Controller): Record<string, Node[]> {
   if (!conflicts.length) { conflicts.push(new Node('No findings', 'the draft rules are complete and consistent', 'pass')); }
 
   const evidence = e.requirements.flatMap(r => r.criteria.map(k => {
-    const cases = k.cases.map(x => new Node(x.id, `${x.status}${x.current ? '' : x.run ? ', historical' : ''}, ${x.rules.join(', ')}, ${JSON.stringify(x.input)}`,
+    const order = [...k.cases].sort((a, b) => Number(a.status === 'pass') - Number(b.status === 'pass')); // What needs attention comes first.
+    const cases = order.map(x => new Node(Object.entries(x.input).map(([n, v]) => `${n} ${String(v)}`).join(', '), `${x.status}${x.current ? '' : x.run ? ', historical' : ''}, ${x.rules.join(', ')}, ${x.id}`,
       x.current && !c.historical ? ICONS[x.status] ?? 'warning' : 'history')
       .with({ symbol: x.symbol, source: r.source ? { file: r.source.file, places: k.rules.filter(q => x.rules.includes(q.id)).flatMap(q => q.source ?? []), title: `${k.key} ${x.id}` } : undefined })
       .runs('reqverdict.openCode'));
@@ -116,6 +118,7 @@ export function build(c: Controller): Record<string, Node[]> {
 export function notice(c: Controller): string {
   if (c.status === 'restricted') { return c.state ? 'Restricted Mode. This is the last stored result. It is historical only.' : ''; }
   if (c.status === 'stopped') { return `${c.problem}${c.state ? ' The last result below is historical only.' : ''}`; }
+  if (c.status === 'starting') { return `Starting ReqVerdict and reading the project.${c.state ? ' The result below is historical until then.' : ''}`; }
   if (c.running) { return `Running. ${c.running.phase}: ${c.running.done} of ${c.running.total}.`; }
   const unsaved = c.unsaved().length;
   if (unsaved) { return `UNVERIFIED: ${unsaved} unsaved ${unsaved === 1 ? 'file is' : 'files are'} not covered by this evidence.`; }
@@ -146,8 +149,8 @@ export class Views implements vscode.Disposable {
       const text = notice(c);
       parts.forEach(p => { p.view.message = text || undefined; p.view.description = c.root ? path.basename(c.root.uri.fsPath) : ''; });
       if (c.root) {
-        const verdict = c.state?.evaluation.verdict ?? 'no result';
-        bar.text = `ReqVerdict: ${c.running ? 'running' : c.unsaved().length ? 'unverified' : c.historical ? `${verdict} (historical)` : verdict}`;
+        const verdict = c.state ? `${c.state.evaluation.verdict}${c.historical ? ' (historical)' : ''}` : 'no result';
+        bar.text = `ReqVerdict: ${c.running ? 'running' : c.status === 'starting' ? 'starting' : c.unsaved().length ? 'unverified' : verdict}`;
         bar.tooltip = text || `${c.root.name}, baseline ${c.state?.evaluation.baseline ?? 'none'}`;
         bar.accessibilityInformation = { label: `${bar.text}. ${bar.tooltip}` };
         bar.show();

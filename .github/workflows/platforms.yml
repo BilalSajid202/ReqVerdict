@@ -40,6 +40,7 @@ jobs:
         run: docker build -q --build-arg PYTHON=3.12 -t reqverdict-runner:3.12 runner-image
       - run: python scripts/ci_report.py python -m pytest -q -n 3
       - name: Install the bundle and run the approved scenario
+        timeout-minutes: 8
         if: runner.os == 'macOS'
         run: |
           (cd extension && npm ci --ignore-scripts --no-audit --no-fund)

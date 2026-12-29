@@ -14,6 +14,7 @@ import pathlib
 import platform
 import pty
 import re
+import select
 import shutil
 import subprocess
 import sys
@@ -45,14 +46,21 @@ def main() -> int:
             os.execve(f"{work}/venv/bin/reqverdict", ["reqverdict", *argv], env)
         screen, end = "", time.time() + 60
         while time.time() < end:
+            if not select.select([handle], [], [], 1)[0]:
+                continue
             try:
-                screen += os.read(handle, 65536).decode()
-            except OSError:
+                data = os.read(handle, 65536)
+            except OSError:  # Linux reports a closed terminal as an error, macOS as an empty read.
                 break
+            if not data:
+                break
+            screen += data.decode(errors="replace")
             if script and re.search(script[0][0], screen.splitlines()[-1] if screen else ""):
                 answer = script.pop(0)[1]
                 os.write(handle, ((re.findall(r"'(approve \w+)'", screen)[-1] if answer == "@" else answer) + "\n").encode())
                 screen += "\n"
+        else:
+            os.kill(pid, 9)
         code = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
         assert code == 0, f"{argv}: exit {code}\n{screen}"
 
