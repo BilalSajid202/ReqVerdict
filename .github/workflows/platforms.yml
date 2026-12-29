@@ -89,3 +89,6 @@ jobs:
       - name: Run the editor scenarios in real windows
         run: |
           python scripts/ci_report.py ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node extension/test/run.js
+      - name: Use the views with the keyboard only
+        run: |
+          python scripts/ci_report.py ${{ runner.os == 'Linux' && 'xvfb-run -a' || '' }} node extension/test/keyboard.js

@@ -14,7 +14,7 @@ On Linux and macOS use `sha256sum -c SHA256SUMS` or `shasum -a 256 -c SHA256SUMS
 
 ## 2. Install the command line
 
-Use Python 3.11 to 3.14. Put the environment outside the projects that you check, so that a project cannot replace the program.
+Use Python 3.11 to 3.14. On Windows prefer the installer from python.org. Codex runs commands in a sandbox that cannot start Python from the Microsoft Store, so its skills would report "unverified". Put the environment outside the projects that you check, so that a project cannot replace the program.
 
 ```powershell
 python -m venv C:\Tools\reqverdict

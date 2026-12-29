@@ -12,3 +12,4 @@ First release candidate.
 - Reports in XLSX, CSV, JSON, Markdown and HTML
 - VS Code extension, agent skills for Claude Code and Codex, and optional AI assistance that is off by default
 - Offline release bundle
+- Tested on Windows x64, Linux x64 and macOS arm64, with VS Code 1.150 and 1.151, and in real Claude Code and Codex sessions

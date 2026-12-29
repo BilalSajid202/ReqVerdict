@@ -62,7 +62,8 @@ class _WindowsJob:
 def _end_descendants(root: int) -> None:
     """Stop processes started below `root`. Virtual environment launchers on Windows let their children leave our job.
 
-    A child is only trusted as such when it is younger than its parent, because Windows reuses process IDs.
+    Windows reuses process IDs. A child is only trusted as such when it is younger than its parent and older than the process list,
+    because its ID may have passed to an unrelated new process since the list was made.
     """
     import ctypes
     from ctypes import wintypes
@@ -84,6 +85,9 @@ def _end_descendants(root: int) -> None:
             return None
         return (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
 
+    now = wintypes.FILETIME()
+    api.GetSystemTimePreciseAsFileTime(ctypes.byref(now))
+    listed = (now.dwHighDateTime << 32) | now.dwLowDateTime
     snapshot = api.CreateToolhelp32Snapshot(0x2, 0)
     entry = Entry(dwSize=ctypes.sizeof(Entry))
     children: dict[int, list[int]] = {}
@@ -100,7 +104,7 @@ def _end_descendants(root: int) -> None:
         for pid in children.get(parent, []) if since is not None else []:
             handle = api.OpenProcess(0x1001, False, pid)  # PROCESS_TERMINATE and PROCESS_QUERY_LIMITED_INFORMATION
             started = born(handle)
-            if started is not None and started >= since:
+            if started is not None and since <= started <= listed:
                 pending.append((pid, started))
                 api.TerminateProcess(handle, 1)
             if handle:

@@ -110,7 +110,7 @@ export function build(c: Controller): Record<string, Node[]> {
   ];
 
   const reports = [['xlsx', 'Excel workbook'], ['csv', 'CSV'], ['json', 'JSON'], ['markdown', 'Markdown'], ['html', 'HTML']]
-    .map(([kind, name]) => new Node(`Export ${name}`, `below ${e.policy.output_paths.join(', ')}`, 'export').runs('reqverdict.export', kind));
+    .map(([kind, name]) => new Node(`Export ${name}`, `in the folder ${e.policy.output_paths.join(', ')}`, 'export').runs('reqverdict.export', kind));
   return { requirements, conflicts, evidence, readiness, reports };
 }
 

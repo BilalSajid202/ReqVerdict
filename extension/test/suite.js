@@ -6,10 +6,11 @@ const vscode = require('vscode');
 
 const log = [];
 const note = text => { log.push(text); fs.writeFileSync(process.env.RV_RESULT, log.join('\n') + '\n'); };
+let report = () => '';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function until(check, what, ms = 20000) {
   const start = Date.now();
-  while (!(await check())) { if (Date.now() - start > ms) { throw new Error(`Timed out: ${what}`); } await sleep(25); }
+  while (!(await check())) { if (Date.now() - start > ms) { throw new Error(`Timed out: ${what}. ${report()}`); } await sleep(25); }
   return Date.now() - start;
 }
 /** Answer dialogs without a person. `asked` records what the user would have seen. */
@@ -114,6 +115,20 @@ async function trusted(x) {
   asked = answer({});
   await run('runAll');
   assert.match(asked.at(-1).first, /No execution profile has been reviewed/);
+  for (const name of ['alpha', 'beta']) { // Switching during a refresh must still load the new project.
+    pick(name);
+    const call = c.core.call.bind(c.core);
+    let asked = false;
+    c.core.call = async (method, params) => {
+      const first = method === 'project.state' && !asked;
+      asked ||= first;
+      try { return await call(method, params); } finally { if (first) { await until(() => c.again, 'the second refresh to wait'); } }
+    };
+    void c.refresh();
+    await run('selectProject');
+    c.core.call = call;
+    assert.deepEqual([c.root.name, c.status, c.historical, c.state?.evaluation.project], [name, 'ready', false, name], c.problem);
+  }
   note('workspace isolation');
 
   asked = answer({ showOpenDialog: [file('beta', 'BRD.xlsx')], showQuickPick: items => items, showWarningMessage: 'Save' });
@@ -218,14 +233,35 @@ async function editing(x) {
   await put(original);
   await document.save();
   await until(() => c.state.evaluation.verdict === 'FAILED' && !c.historical && !c.running, 'the automatic rerun');
-  await put('import time\n# @requirement BR-004\ndef calculate_discount(amount_cents):\n    time.sleep(60)\n');
+  const slow = 'import time\n# @requirement BR-004\ndef calculate_discount(amount_cents):\n    time.sleep(60)\n';
+  await put(slow);
   await document.save();
   await until(() => c.running, 'the slow run');
   await sleep(1500);
   await put(original.replace('15000', '10000'));
   await document.save(); // The slow run is now obsolete and must be cancelled, then replaced.
   const took = await until(() => c.state.evaluation.verdict === 'PASSED' && !c.historical && !c.running, 'the replacement run', 25000);
+  // A change between the click and the confirmation of the core also cancels, and the echo of a save does not.
   await run('toggleRerun');
+  await until(() => !c.busy, 'the last automatic run', 30000);
+  await put(slow);
+  await document.save();
+  const call = c.core.call.bind(c.core);
+  let late = true;
+  c.core.call = async (method, params) => {
+    const result = await call(method, params);
+    if (method === 'run.start' && late) { late = false; await put(original); await document.save(); await sleep(1500); } // Every file event arrives before the reply.
+    return result;
+  };
+  const first = await Promise.race([c.run('local', []), sleep(20000)]);
+  c.core.call = call;
+  assert.equal(first?.cancelled, true, `The outdated run was not cancelled. ${JSON.stringify(first)}`);
+  await put(original.replace('15000', '10000'));
+  await document.save();
+  await sleep(150);
+  const echo = await c.run('local', []);
+  assert.equal(echo.result?.exit_code, 0, JSON.stringify(echo));
+  await until(() => c.state.evaluation.verdict === 'PASSED' && !c.historical, 'the verdict after the echo');
   note(`automatic rerun is opt-in, and an obsolete run was replaced in ${took} ms`);
 
   await assistance(x);
@@ -272,10 +308,12 @@ exports.run = async () => {
   try {
     const extension = vscode.extensions.all.find(e => e.id.endsWith('.reqverdict'));
     const parts = await extension.activate();
+    const c = parts.controller;
+    report = () => JSON.stringify([c.status, c.problem, c.historical, c.running, c.busy, c.state?.evaluation.verdict, c.state?.evaluation.codes]);
     await { trusted, editing, restricted }[process.env.RV_SCENARIO](parts);
     note('done');
   } catch (error) {
-    note(`${error.stack}`);
+    note(`${error.stack}\nState: ${report()}`);
     throw error;
   }
 };

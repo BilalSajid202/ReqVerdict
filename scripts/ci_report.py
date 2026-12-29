@@ -15,7 +15,7 @@ lines = done.stdout.splitlines()
 if done.returncode:
     kept = [x for x in lines if re.match(r"E  |FAILED|ERROR|\w+: (passed|FAILED)|.*(Error|Timed out|\d+ failed)|    at ", x)] or lines[-40:]
 else:
-    kept = [x for x in lines if re.match(r"\w+: passed|SKIPPED|.*\d+ passed|.*scenario passed|stale|.*replaced in", x)]
+    kept = [x for x in lines if re.match(r"\w+: passed|SKIPPED|.*\d+ passed|.*scenario passed|stale|.*(items in|controls in|with the keyboard)|.*replaced in", x)]
 text = "\n".join([f"{platform.platform()} {platform.machine()} Python {platform.python_version()}", *kept])[:3800]
 print(f"::{'error' if done.returncode else 'notice'} title=Result::" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
 raise SystemExit(done.returncode)

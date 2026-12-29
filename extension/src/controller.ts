@@ -32,6 +32,7 @@ export class Controller implements vscode.Disposable {
   private refreshing?: Promise<void>;
   private again = false;
   private edits = 0;
+  private readonly stamps = new Map<string, string>();
   private readonly disposables: vscode.Disposable[] = [this.changed];
 
   constructor(private readonly context: vscode.ExtensionContext) {
@@ -43,8 +44,9 @@ export class Controller implements vscode.Disposable {
       this.set('stopped', reason);
     });
     const watcher = vscode.workspace.createFileSystemWatcher('**/*');
-    this.disposables.push(watcher, watcher.onDidChange(u => this.touched(u)), watcher.onDidCreate(u => this.touched(u)), watcher.onDidDelete(u => this.touched(u)),
-      vscode.workspace.onDidSaveTextDocument(d => this.touched(d.uri)),
+    const noticed = async (u: vscode.Uri): Promise<void> => { if (await this.isNew(u)) { this.touched(u); } };
+    this.disposables.push(watcher, watcher.onDidChange(noticed), watcher.onDidCreate(noticed), watcher.onDidDelete(u => this.touched(u)),
+      vscode.workspace.onDidSaveTextDocument(d => { this.touched(d.uri); void this.isNew(d.uri); }),
       vscode.workspace.onDidChangeTextDocument(e => { if (this.owns(e.document.uri)) { this.changed.fire(); } }),
       vscode.workspace.onDidChangeWorkspaceFolders(() => void this.open()),
       vscode.workspace.onDidGrantWorkspaceTrust(() => void this.open()),
@@ -139,12 +141,13 @@ export class Controller implements vscode.Disposable {
         const edits = this.edits;
         try {
           const state = await this.core.call<State>('project.state');
-          if (root !== this.root || !root) { return; }
+          if (root !== this.root || !root) { continue; } // The project was switched. A waiting refresh still has to happen.
           this.state = state;
           this.historical = edits !== this.edits; // A file changed while the core was comparing. Another refresh follows.
           await this.context.workspaceState.update(this.key(root), state);
           this.set('ready');
         } catch (error) {
+          if (root !== this.root) { continue; }
           this.historical = true;
           this.set(this.core.running ? 'ready' : 'stopped', this.explain(error));
         }
@@ -159,6 +162,18 @@ export class Controller implements vscode.Disposable {
   async toggleRerun(): Promise<boolean> {
     await this.context.workspaceState.update('rerun', !this.rerunEnabled);
     return this.rerunEnabled;
+  }
+
+  /** The file watcher reports a save again, up to a second later. That echo must not cancel a run that started in between. */
+  private async isNew(uri: vscode.Uri): Promise<boolean> {
+    if (!this.owns(uri)) { return false; }
+    try {
+      const { mtime, size } = await vscode.workspace.fs.stat(uri);
+      const stamp = `${mtime} ${size}`;
+      const known = this.stamps.get(uri.fsPath) === stamp;
+      this.stamps.set(uri.fsPath, stamp);
+      return !known;
+    } catch { return true; }
   }
 
   private touched(uri: vscode.Uri): void {
@@ -176,7 +191,8 @@ export class Controller implements vscode.Disposable {
       await this.refresh();
       await this.idle; // The obsolete run was cancelled above. Let it finish leaving.
       if (this.rerunEnabled && this.lastRun && !this.unsaved().length && !this.finish) {
-        void this.run(this.lastRun.profile, this.lastRun.select).catch(() => undefined);
+        const failed = (error: unknown): void => { this.set(this.status, `The automatic run failed. ${this.explain(error)}`); };
+        void this.run(this.lastRun.profile, this.lastRun.select).then(end => { if (end.error && !end.cancelled) { failed(new CoreError(end.error.message, end.error.code, end.error.action)); } }, failed);
       }
     }, DEBOUNCE_MS);
   }
@@ -204,11 +220,13 @@ export class Controller implements vscode.Disposable {
   private async execute(profile: string, select: string[]): Promise<RunEnd> {
     if (this.finish) { throw new CoreError('A run is in progress.', 'RUN_IN_PROGRESS', 'Wait for it, or cancel it.'); }
     this.lastRun = { profile, select };
+    const edits = this.edits;
     const ended = new Promise<RunEnd>(resolve => { this.finish = resolve; });
     try {
       const { token } = await this.core.call<{ token: string }>('run.start', { profile, ...(select.length ? { select } : {}) });
       this.running = { token, phase: 'starting', done: 0, total: 0 };
       this.set(this.status, this.problem);
+      if (edits !== this.edits) { void this.cancel(); } // A file changed before the core had confirmed the start.
       return await ended;
     } finally {
       this.finish = undefined;

@@ -69,7 +69,8 @@ export class Core {
     child.stderr.on('data', (chunk: Buffer) => { errors = (errors + chunk.toString('utf8')).slice(-2000); });
     child.stdin.on('error', () => undefined); // The exit handler reports the reason.
     child.on('error', error => this.fail(child, `The core could not be started: ${error.message}`));
-    child.on('exit', code => this.fail(child, `The core stopped with code ${code}.${errors ? ' ' + errors.trim().split('\n').pop() : ''}`));
+    // 'close' comes after the last error text has arrived, 'exit' may come before it.
+    child.on('close', code => this.fail(child, `The core stopped with code ${code}.${errors ? ' ' + errors.trim().split('\n').pop() : ''}`));
     const timer = setTimeout(() => this.fail(child, 'The core did not answer in time.'), HANDSHAKE_MS);
     try {
       await this.call('initialize', { protocol_version: PROTOCOL, client: 'vscode' });

@@ -4,12 +4,12 @@
 
 | Part | Tested | Not tested |
 | --- | --- | --- |
-| Command line | Windows 11 x64 with Python 3.12. Linux x64 with Python 3.11, 3.12, 3.13 and 3.14 | macOS arm64. Other Python versions on Windows |
-| Isolated runner | Linux containers with Docker Desktop on Windows 11 | Docker on a native Linux host, other container engines |
-| VS Code extension | VS Code 1.151.1 on Windows 11 | VS Code 1.150, Linux and macOS desktops, remote and web windows |
-| Agent skills | File layout, commands and output with a local harness | Real Claude Code and Codex sessions |
+| Command line | Windows x64, Linux x64 and macOS arm64, each with Python 3.11, 3.12, 3.13 and 3.14 | Other systems |
+| Isolated runner | Docker on a native Linux x64 host, and Docker Desktop on Windows 11 | Docker on macOS, other container engines |
+| VS Code extension | VS Code 1.150.0 and 1.151.1 on Windows x64, Linux x64 and macOS arm64 | Remote and web windows |
+| Agent skills | Claude Code 2.1.358, and Codex from its VS Code extension 26.1218, on Windows 11 | Other versions and systems |
 | AI providers | Test doubles for Anthropic, OpenAI and a local server | Every live provider |
-| Accessibility | Every command is in the command palette, and every status is a word | A screen reader |
+| Accessibility | The main path with the keyboard only. Every control has a name, and every status is a word | A person with a screen reader |
 
 If isolation is not available, an isolated run is refused. `reqverdict diagnostics` shows whether it is available.
 

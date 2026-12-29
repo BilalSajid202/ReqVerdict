@@ -26,6 +26,7 @@ Source of truth: [ReqVerdict-SRS.md](../ReqVerdict-SRS.md). Each milestone is te
 
 9. **AI requests use the Python standard library, not the provider SDKs.** The user confirms the exact bytes and the exact destination. SDKs retry, follow redirects and read proxies and credentials from the environment by default, and they would add dependencies to an offline product. `ai/transport.py` is the only module that opens a connection. The cost is that wire format changes must be tracked by hand in `ai/providers.py`.
 10. **The index caches results by file content** inside one process, so the editor reparses only what changed.
+11. **The Claude Code skill differs from the sample in section 8.1 of the specification.** The sample says "executable at the project root". Real sessions then searched the project for a program and never ran the check. That also contradicts SK-02, which requires a program from outside the project. The skill now names the installed command, forbids a search in the project and lists the exit codes.
 
 ## Conservative readings of ambiguous requirements
 

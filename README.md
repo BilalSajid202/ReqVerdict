@@ -28,6 +28,7 @@ Continue with the [user guide](docs/GUIDE.md). For a computer without a network,
 | [docs/SUPPORT.md](docs/SUPPORT.md) | Supported platforms, known limits and open decisions |
 | [docs/RECOVERY.md](docs/RECOVERY.md) | Backup, restore, interrupted runs and lost evidence |
 | [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) | Acceptance results and measurements |
+| [docs/PILOT.md](docs/PILOT.md) | Instructions for the checks that need people: pilot, offline review, screen reader, live AI |
 | [docs/PLAN.md](docs/PLAN.md) | Design decisions and code structure |
 | [docs/sample-report](docs/sample-report/rtm.md) | A generated traceability report with a real failure |
 | [ReqVerdict-SRS.md](ReqVerdict-SRS.md) | The specification |

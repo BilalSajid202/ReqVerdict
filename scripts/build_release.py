@@ -106,7 +106,7 @@ def main() -> int:
     shutil.copytree(ROOT / "src/reqverdict/ai", out / "adapter-source/ai", ignore=skip)
     shutil.copytree(ROOT / "examples/discount", out / "examples/discount", ignore=skip)
     shutil.copytree(ROOT / "runner-image", out / "runner-image")
-    for page in ("INSTALL", "GUIDE", "SUPPORT", "RECOVERY", "ACCEPTANCE"):
+    for page in ("INSTALL", "GUIDE", "SUPPORT", "RECOVERY", "ACCEPTANCE", "PILOT"):
         (out / "docs").mkdir(exist_ok=True)
         shutil.copy(ROOT / "docs" / f"{page}.md", out / "docs")
     shutil.copy(ROOT / "docs/INSTALL.md", out / "INSTALL.md")

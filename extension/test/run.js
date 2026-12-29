@@ -46,6 +46,9 @@ function launch(name, { projects, args }) {
   });
 }
 
-const wanted = process.argv.slice(2);
-Promise.all(Object.entries(scenarios).filter(([n]) => !wanted.length || wanted.includes(n)).map(([n, s]) => launch(n, s)))
-  .then(all => process.exit(all.every(Boolean) ? 0 : 1), error => { console.error(error); process.exit(1); });
+module.exports = { code, exe, extension, root };
+if (require.main === module) {
+  const wanted = process.argv.slice(2);
+  Promise.all(Object.entries(scenarios).filter(([n]) => !wanted.length || wanted.includes(n)).map(([n, s]) => launch(n, s)))
+    .then(all => process.exit(all.every(Boolean) ? 0 : 1), error => { console.error(error); process.exit(1); });
+}
