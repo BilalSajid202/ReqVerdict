@@ -33,17 +33,22 @@ File names are relative to `tests/`. "VS Code" means the scenarios in `extension
 
 ## Test runs
 
-The workflow [platforms.yml](../.github/workflows/platforms.yml) runs on GitHub's own computers at each change of the code. The numbers below are from the run named at the end of this section.
+The workflow [platforms.yml](../.github/workflows/platforms.yml) runs on GitHub's own computers at each change of the code. The runs are named at the end of this section.
 
 | Platform | Result |
 | --- | --- |
-@TABLE@
+| Linux x64 with Docker on the host, Python 3.11, 3.12, 3.13 and 3.14 | 262 passed on each, none skipped |
+| macOS 15 arm64, Python 3.11, 3.12, 3.13 and 3.14 | 259 passed and 3 skipped on each. The offline scenario passed on each, 0 network attempts |
+| Windows Server 2025 x64, Python 3.11, 3.12, 3.13 and 3.14 | 258 passed and 4 skipped on each |
+| Windows 11, Python 3.12.10, with Docker Desktop | 261 passed, 1 skipped |
+| VS Code 1.150.0 and 1.151.1 on Windows, Linux and macOS | 3 of 3 scenarios passed on each |
+| The views with the keyboard only | Passed on Windows and Linux with both versions, and on macOS with 1.150.0 |
 | Offline scenario in containers without a network, Linux x64, Python 3.11 to 3.14 | Passed on each, 0 network attempts |
 | Offline bundle on Windows 11 | Digests, installation, image and extension checked |
 
 Skipped tests need Docker or a POSIX terminal, which that computer does not have. No Linux test was skipped.
 
-@RUN@
+Runs: [commit 14d33d2](https://github.com/BilalSajid202/ReqVerdict/actions/runs/52533230824) for everything except three macOS jobs, for which GitHub had no free computer. Python 3.12, Python 3.14 and VS Code 1.151.1 on macOS passed on the earlier [commit ee7d6f7](https://github.com/BilalSajid202/ReqVerdict/actions/runs/52521905544). For this reason GitHub marks both runs as not successful. The later changes concern the editor, the process cleanup on Windows, the skill text and the tests.
 
 ## Real agent sessions
 
