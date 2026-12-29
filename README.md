@@ -42,4 +42,4 @@ python -m pytest -n 4
 
 Tests that need Docker are skipped when the engine or the runner image is missing. In `extension/`, `npm ci` and `npm test` run the editor tests in real VS Code windows. `python scripts/build_release.py` builds the offline bundle.
 
-No license has been chosen yet. Until then, all rights are reserved.
+Proprietary. All rights reserved. You need written permission to use, copy, change or distribute this software. See [LICENSE](LICENSE).

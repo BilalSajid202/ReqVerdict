@@ -117,3 +117,8 @@ def test_only_the_ai_package_uses_the_network():
         for node in ast.walk(ast.parse(path.read_text("utf-8"))):
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""] if isinstance(node, ast.ImportFrom) else []
             assert not {n.split(".")[0] for n in names} & {"socket", "http", "urllib", "ssl", "requests", "httpx", "asyncio"}, path
+
+
+def test_the_extension_ships_the_same_license():
+    root = pathlib.Path(__file__).resolve().parents[2]
+    assert (root / "LICENSE").read_text("utf-8") == (root / "extension/LICENSE").read_text("utf-8")

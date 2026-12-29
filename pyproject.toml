@@ -8,6 +8,8 @@ version = "1.0.0rc1"
 description = "Offline business-rule verifier: approved decision tables in, reproducible verdicts out."
 readme = "README.md"
 requires-python = ">=3.11"
+license = "LicenseRef-Proprietary"
+license-files = ["LICENSE"]
 dependencies = ["openpyxl==3.1.5", "pytest==9.2.0"]
 classifiers = [
   "Private :: Do Not Upload",

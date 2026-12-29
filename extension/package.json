@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "private": true,
   "publisher": "reqverdict-unpublished",
-  "license": "SEE LICENSE IN README.md",
+  "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",
     "url": "https://github.com/BilalSajid202/ReqVerdict.git"
@@ -24,7 +24,7 @@
   "scripts": {
     "build": "tsc -p .",
     "test": "npm run build && node test/run.js",
-    "package": "npm run build && vsce package --no-dependencies --skip-license"
+    "package": "npm run build && vsce package --no-dependencies"
   },
   "devDependencies": {
     "@types/node": "22.15.0",

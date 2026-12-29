@@ -97,7 +97,7 @@ def main() -> int:
 
     extension = ROOT / "extension"
     run("npm", "run", "build", "--silent", cwd=extension, shell=os.name == "nt")
-    run("npx", "--no-install", "vsce", "package", "--no-dependencies", "--skip-license", "--out", str(out / f"reqverdict-vscode-{__version__}.vsix"), cwd=extension, shell=os.name == "nt")
+    run("npx", "--no-install", "vsce", "package", "--no-dependencies", "--out", str(out / f"reqverdict-vscode-{__version__}.vsix"), cwd=extension, shell=os.name == "nt")
 
     skip = shutil.ignore_patterns("__pycache__", ".pytest_cache", ".reqverdict", "reports", "*.pyc")
     shutil.copytree(ROOT / "src/reqverdict/schemas", out / "schemas", ignore=skip)
@@ -112,6 +112,7 @@ def main() -> int:
     shutil.copy(ROOT / "docs/INSTALL.md", out / "INSTALL.md")
     shutil.copy(ROOT / "docs/qualification.json", out / "docs")
     shutil.copy(ROOT / "CHANGELOG.md", out)
+    shutil.copy(ROOT / "LICENSE", out)
     shutil.copytree(ROOT / "docs/sample-report", out / "docs/sample-report")
     if o.runner_image:
         run("docker", "save", "--output", str(out / "runner-image" / "image.tar"), o.runner_image)

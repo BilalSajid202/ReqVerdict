@@ -29,7 +29,7 @@ If isolation is not available, an isolated run is refused. `reqverdict diagnosti
 
 ## Open decisions for the product owner
 
-- Publisher identity, package name and license. The extension uses the placeholder publisher `reqverdict-unpublished`.
+- Publisher identity and package name. The extension uses the placeholder publisher `reqverdict-unpublished`.
 - Signing of the bundle and the extension.
 - Which local model server is officially supported.
 - Whether reviewer identities must be authenticated in your deployment.

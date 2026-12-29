@@ -108,4 +108,4 @@ Found when the open points were tested on 29 December:
 1. Pilot with three teams, and the offline review with one analyst and one QA engineer.
 2. The reviewer workflows with a screen reader.
 3. Each AI provider that you want to support, with a real key.
-4. Decisions on the publisher, the license, signing and the supported local model server.
+4. Decisions on the publisher, signing and the supported local model server.

@@ -4,7 +4,7 @@ This kit covers the checks that need people or a paid account. Section 12 of the
 
 ## 1. Pilot with three teams (about 60 minutes for each team)
 
-Choose teams that already keep acceptance criteria in spreadsheets. Ask each team for one sanitized table and one defect that was missed earlier. Install from the offline bundle with [INSTALL.md](INSTALL.md).
+Choose teams that already keep acceptance criteria in spreadsheets. Ask each team for one sanitized table and one defect that was missed earlier. The [license](../LICENSE) does not allow use without permission, so give each team written permission first. Install from the offline bundle with [INSTALL.md](INSTALL.md).
 
 1. Start a timer. Create a project, import the table and correct what the import reports. Note the time spent on the spreadsheet.
 2. Map the requirement to its function. Note the time.
@@ -82,7 +82,7 @@ reqverdict ai suggest-examples BR-004/AC-01 --profile check
 | Decision | Choice |
 | --- | --- |
 | Publisher name for the extension and the package | |
-| License | |
+| License | Proprietary, all rights reserved (decided on 29 December 2026) |
 | Signing of the bundle and the extension | |
 | Local model server that is officially supported | |
 | Must reviewer identities be authenticated? | |
