@@ -8,9 +8,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: platforms-${{ github.ref }}
-  cancel-in-progress: true
 env:
   PYTHONUTF8: "1"
 

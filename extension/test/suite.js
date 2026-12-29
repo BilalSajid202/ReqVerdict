@@ -247,14 +247,18 @@ async function editing(x) {
   await put(slow);
   await document.save();
   const call = c.core.call.bind(c.core);
+  const event = c.core.onEvent;
+  let copied = false; // Before that, the run would simply use the changed file.
+  c.core.onEvent = (method, params) => { copied ||= method === 'run.progress' && params.phase !== 'snapshot'; event(method, params); };
   let late = true;
   c.core.call = async (method, params) => {
     const result = await call(method, params);
-    if (method === 'run.start' && late) { late = false; await put(original); await document.save(); await sleep(1500); } // Every file event arrives before the reply.
+    if (method === 'run.start' && late) { late = false; await until(() => copied, 'the copy'); await put(original); await document.save(); await sleep(1500); } // Every file event arrives before the reply.
     return result;
   };
   const first = await Promise.race([c.run('local', []), sleep(20000)]);
   c.core.call = call;
+  c.core.onEvent = event;
   assert.equal(first?.cancelled, true, `The outdated run was not cancelled. ${JSON.stringify(first)}`);
   await put(original.replace('15000', '10000'));
   await document.save();

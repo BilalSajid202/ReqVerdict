@@ -126,7 +126,7 @@ async function walk(send, project) {
   fs.mkdirSync(path.join(base, 'user', 'User'), { recursive: true });
   fs.writeFileSync(path.join(base, 'user', 'User', 'settings.json'), JSON.stringify({
     'reqverdict.corePath': exe('reqverdict'), 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'extensions.autoUpdate': false, 'workbench.enableExperiments': false,
-    'workbench.startupEditor': 'none', 'editor.accessibilitySupport': 'on', 'window.dialogStyle': 'custom', 'chat.disableAIFeatures': true,
+    'workbench.startupEditor': 'none', 'editor.accessibilitySupport': 'on', 'window.dialogStyle': 'custom', 'window.menuStyle': 'custom', 'chat.disableAIFeatures': true,
   }));
   const child = spawn(code, [project, `--extensionDevelopmentPath=${extension}`, `--user-data-dir=${path.join(base, 'user')}`, `--extensions-dir=${path.join(base, 'extensions')}`,
     '--disable-workspace-trust', '--disable-gpu', '--no-sandbox', '--skip-welcome', '--skip-release-notes', '--force-renderer-accessibility', `--remote-debugging-port=${PORT}`], { env, stdio: 'ignore' });
